@@ -96,6 +96,7 @@ V.hoje=()=>{
  const aiTxt=D.ai;
  return`<div class="between" style="margin:8px 0 18px"><div class="brand">${plateMark()} HardFit</div><span id="syncdot" class="sync ${DB.status}"><i></i>${syncLabel()}</span></div>
  <h1>${greet}, ${esc(S.cfg.name)}</h1><div class="lead">${DOW[d.getDay()]}, ${d.getDate()} de ${MON[d.getMonth()]}</div>
+ ${resetCard()}
  ${dashCard()}
  ${eventCard()}
  ${!IS_CLAUDE()&&!SB.on?`<button class="panel" style="margin:16px 0 0;width:100%;text-align:left;border-color:var(--blue)" onclick="push('conta')"><div class="between"><h3>Ative a sincronização</h3><span class="chev"></span></div><p class="small mut" style="margin:6px 0 0">Crie seu acesso uma vez para salvar na nuvem e liberar a IA.</p></button>`:''}
@@ -385,6 +386,7 @@ V.coach=()=>{
   <button class="row" onclick="push('perf')"><span class="sw" style="background:var(--grn)"></span><div class="grow"><div class="t">Performance e metas</div><div class="d">Meta de peso, séries por grupo, força, academia × CrossFit</div></div><span class="chev"></span></button>
   <button class="row" onclick="push('report')"><span class="sw" style="background:var(--chalk)"></span><div class="grow"><div class="t">Relatório da semana</div><div class="d">${rep?'Último em '+fmtD(dk(new Date(rep.t))):'Como você se sentiu, dores, cargas, cardio e dieta'}</div></div><span class="chev"></span></button>
   <button class="row" onclick="push('eventos')"><span class="sw" style="background:var(--yel)"></span><div class="grow"><div class="t">Preparar para um evento</div><div class="d">${(()=>{const e=nextEvent();return e?esc(e.name)+', faltam '+Math.max(0,daysTo(e.date))+' dias':'Legendários, prova, competição: o que fazer em cada dia até lá'})()}</div></div><span class="chev"></span></button>
+  <button class="row" onclick="push('retomada')"><span class="sw" style="background:var(--grn)"></span><div class="grow"><div class="t">Protocolo de retomada</div><div class="d">${(()=>{const s=resetState();return s?'Dia '+(s.i+1)+' de 3 em andamento':'3 dias para voltar à constância depois de furo, evento ou noite ruim'})()}</div></div><span class="chev"></span></button>
   <button class="row" onclick="push('dia',dk())"><span class="sw" style="background:var(--steel2)"></span><div class="grow"><div class="t">Como foi meu dia</div><div class="d">Escolha qualquer dia e veja treino, comida, sono e a leitura do coach</div></div><span class="chev"></span></button>
   <button class="row" onclick="push('chat')"><span class="sw" style="background:var(--blue)"></span><div class="grow"><div class="t">Conversar com o coach</div><div class="d">Pergunte sobre treino, dor, dieta ou ajuste da semana</div></div><span class="chev"></span></button>
  </div>

@@ -181,3 +181,65 @@ function applyActions(k0,acts,src){acts.forEach(a=>{const k=/^\d{4}-\d{2}-\d{2}$
 V.contexto=()=>`${hdr('O que o coach sabe de você')}<p class="small mut" style="margin-top:-6px">Vai junto em toda leitura da IA. Rotina de trabalho, horários, remédios que você toma, como reage a noites mal dormidas, o que te motiva, o que te trava. Escreva do seu jeito e atualize quando mudar.</p>
  <textarea id="ctxt" rows="10" style="margin-top:12px" maxlength="3000" placeholder="Ex.: Tenho agência, rotina de reuniões de manhã. Treino no fim da tarde. Quando durmo mal fico sem energia e tendo a desistir do treino, preciso de um empurrão. Tomo ... receitado pelo médico.">${esc(S.cfg.contexto||'')}</textarea>
  <button class="btn" style="margin-top:12px" onclick="S.cfg.contexto=$('#ctxt').value;touch('cfg/main');pop();toast('Salvo. O coach vai considerar isso.')">Salvar</button>`;
+
+/* ===== Protocolo de retomada: 3 dias para voltar à constância depois de evento, viagem, furo ou noite ruim ===== */
+const RESET_DAYS=[
+ {t:'Zerar',d:'Sem culpa e sem compensar. O objetivo de hoje é só voltar ao básico.',it:[
+  {id:'ci',n:'Fazer o check-in',d:'O app ajusta o treino ao seu estado real',auto:k=>!!(S.days[k]||{}).ci},
+  {id:'agua',n:'Beber 5 L de água',d:'Ajuda a tirar o inchaço de sal e açúcar',auto:k=>((S.days[k]||{}).water||0)>=5000},
+  {id:'dieta',n:'Voltar ao plano na próxima refeição',d:'Sem pular refeição e sem jejum para compensar',auto:k=>dietDone(k)>=3&&!foodsOn(k).some(f=>f.r.fora_do_plano)},
+  {id:'mov',n:'Só movimento leve',d:'30 a 40 min de Z2 ou caminhada, mais 10 min de mobilidade',auto:k=>Object.values(S.cardio).some(c=>c.date===k)||Object.values(S.logs).some(l=>l.date===k)},
+  {id:'alc',n:'Sem álcool e sem doce hoje',d:'Marque à noite'},
+  {id:'sono',n:'Deitar 30 min mais cedo',d:'Tela longe 30 min antes de dormir'}]},
+ {t:'Base',d:'Rotina completa, intensidade baixa. Constância vale mais que carga agora.',it:[
+  {id:'ci',n:'Fazer o check-in',d:'Compare o sono com ontem',auto:k=>!!(S.days[k]||{}).ci},
+  {id:'agua',n:'Beber 5 L de água',d:'',auto:k=>((S.days[k]||{}).water||0)>=5000},
+  {id:'dieta',n:'Dieta do plano completa',d:'As 4 refeições, sem extra',auto:k=>dietDone(k)>=4&&!foodsOn(k).some(f=>f.r.fora_do_plano)},
+  {id:'treino',n:'Força leve',d:'Próximo treino da sequência com 2 work sets e esforço até 7',auto:k=>Object.values(S.logs).some(l=>l.date===k)},
+  {id:'sono',n:'7 h ou mais de sono',d:'Mesmo horário de deitar de ontem'}]},
+ {t:'Ritmo',d:'De volta ao normal. Hoje você confirma que a constância voltou.',it:[
+  {id:'ci',n:'Fazer o check-in',d:'',auto:k=>!!(S.days[k]||{}).ci},
+  {id:'peso',n:'Pesar em jejum',d:'Peso alto depois de furo é água e sal, não gordura. Baixa em 2 a 4 dias',auto:k=>Object.values(S.body).some(b=>b.date===k&&b.peso)},
+  {id:'agua',n:'Beber 5 L de água',d:'',auto:k=>((S.days[k]||{}).water||0)>=5000},
+  {id:'dieta',n:'Dieta do plano completa',d:'',auto:k=>dietDone(k)>=4&&!foodsOn(k).some(f=>f.r.fora_do_plano)},
+  {id:'treino',n:'Treino normal',d:'Se a prontidão passar de 70. Se não, repita o treino leve de ontem',auto:k=>Object.values(S.logs).some(l=>l.date===k)||Object.values(S.cardio).some(c=>c.date===k)},
+  {id:'semana',n:'Planejar a semana',d:'Dias de treino, compras da dieta e horário de dormir'}]}];
+const addDays=(k,n)=>{const d=parseDk(k);d.setDate(d.getDate()+n);return dk(d)};
+function resetState(){const R=S.cfg.reset;if(!R||R.closed)return null;const i=Math.round((parseDk(dk())-parseDk(R.start))/864e5);if(i<0)return null;return{R,i:Math.min(i,2),over:i>2}}
+const rDone=(R,di,it)=>{const k=addDays(R.start,di);return!!(R.done||{})[di+':'+it.id]||(it.auto?it.auto(k):false)};
+const rCount=(R,di)=>{const its=RESET_DAYS[di].it;return{n:its.filter(it=>rDone(R,di,it)).length,t:its.length}};
+function resetReason(){if(resetState())return null;const dis=S.cfg.resetDismiss;if(dis&&daysTo(dis)>-3)return null;
+ const ev=Object.values(S.events||{}).filter(e=>(e.end||e.date)<dk()&&daysTo(e.end||e.date)>=-4).sort(by('end')).pop();if(ev&&!(S.cfg.reset&&S.cfg.reset.start>(ev.end||ev.date)))return'Voltou de '+ev.name;
+ const ks=lastDays(4).slice(0,3);const furos=ks.reduce((a,k)=>a+foodsOn(k).filter(f=>f.r.fora_do_plano).length,0);const low=ks.filter(k=>{const r=readiness(k);return r&&r.score<50}).length;
+ const recent=S.cfg.reset&&daysTo(S.cfg.reset.start)>-7;if(recent)return null;
+ if(furos>=2)return furos+' refeições fora do plano nos últimos dias';if(low>=2)return'Prontidão baixa em '+low+' dos últimos 3 dias';return null}
+function resetCard(){const st=resetState();
+ if(st){const{R,i,over}=st;if(over)return`<button class="panel" style="margin-top:16px;width:100%;text-align:left;border-color:var(--grn)" onclick="push('retomada')"><div class="between"><h3>Retomada concluída</h3><span class="chev"></span></div><p class="small mut" style="margin:6px 0 0">Veja como foram os 3 dias e feche o protocolo.</p></button>`;
+  const c=rCount(R,i);return`<button class="panel" style="margin-top:16px;width:100%;text-align:left;border-color:var(--grn)" onclick="push('retomada')"><div class="between"><h3>Retomada, dia ${i+1} de 3: ${RESET_DAYS[i].t}</h3><span class="small mut n">${c.n}/${c.t}</span></div><div class="bar" style="margin:12px 0 6px"><i style="width:${c.n/c.t*100}%;background:var(--grn)"></i></div><p class="small mut" style="margin:0">${(RESET_DAYS[i].it.find(it=>!rDone(R,i,it))||{n:'Tudo feito hoje. Boa.'}).n}</p></button>`}
+ const why=resetReason();if(!why)return'';
+ return`<div class="panel" style="margin-top:16px;border-color:var(--grn)"><div class="between"><h3>Saiu do trilho?</h3><button class="tiny mut" onclick="S.cfg.resetDismiss=dk();touch('cfg/main');render()">agora não</button></div><p class="small" style="margin:6px 0 12px">${esc(why)}. Três dias simples para voltar à constância, sem culpa e sem compensar.</p><button class="btn sm" onclick="startReset(${JSON.stringify(why).replace(/"/g,'&quot;')})">Começar retomada</button></div>`}
+function startReset(why){S.cfg.reset={start:dk(),motivo:why||'',done:{},ai:''};touch('cfg/main');push('retomada');if(aiOn())setTimeout(genReset,50)}
+function rTog(di,id){const R=S.cfg.reset;R.done=R.done||{};const key=di+':'+id;R.done[key]=!R.done[key];touch('cfg/main');render()}
+V.retomada=()=>{const st=resetState();
+ if(!st)return`${hdr('Protocolo de retomada')}<p class="small mut" style="margin-top:-6px">Para usar depois de evento, viagem, feriado, furos de dieta ou noites ruins. São 3 dias: zerar, base e ritmo. O app marca sozinho o que você registra (água, refeições, treino, check-in, peso).</p>
+  <div class="field" style="margin-top:14px"><label>O que aconteceu (opcional)</label><input id="rs_w" placeholder="Ex.: voltei do Legendários, comi mal e dormi pouco"></div><button class="btn" onclick="startReset($('#rs_w').value)">Começar hoje</button>`;
+ const{R,i,over}=st;const tot=[0,1,2].reduce((a,d)=>{const c=rCount(R,d);return[a[0]+c.n,a[1]+c.t]},[0,0]);
+ return`${hdr('Retomada')}<p class="small mut" style="margin-top:-6px">${R.motivo?esc(R.motivo)+'. ':''}Começou em ${fmtD(R.start)}.</p>
+ <div id="rsai" class="panel md ai" style="margin-top:12px;${R.ai?'':'display:none'}">${R.ai?md(R.ai):''}</div>
+ ${!R.ai&&aiOn()?`<button class="btn ghost" style="margin-top:12px" onclick="genReset()">Mensagem do coach para estes 3 dias</button>`:''}
+ ${over?`<div class="panel" style="margin-top:12px;border-color:var(--grn)"><h3>${Math.round(tot[0]/tot[1]*100)}% do protocolo cumprido</h3><p class="small" style="margin:6px 0 12px">${tot[0]/tot[1]>=.7?'Constância de volta. A partir daqui é o plano normal.':'Faltou um pouco. Se a semana ainda estiver bagunçada, refaça a retomada.'}</p><div class="g2"><button class="btn ghost sm" onclick="startReset(S.cfg.reset.motivo)">Refazer</button><button class="btn sm" onclick="S.cfg.reset.closed=true;touch('cfg/main');pop()">Concluir</button></div></div>`:''}
+ ${RESET_DAYS.map((D,di)=>{const k=addDays(R.start,di);const c=rCount(R,di);const cur=di===i&&!over;const fut=di>i&&!over;return`<div class="sec"><h3>Dia ${di+1}: ${D.t}${cur?' (hoje)':''}</h3><span class="small mut n">${fmtD(k)} · ${c.n}/${c.t}</span></div>
+  ${cur?`<p class="small" style="margin:-4px 0 10px">${D.d}</p>`:''}<div class="rows" style="${fut?'opacity:.55':''}">${D.it.map(it=>{const on=rDone(R,di,it);const auto=it.auto&&it.auto(k);return`<button class="row" ${fut||auto?'':`onclick="rTog(${di},'${it.id}')"`}><span style="width:22px;height:22px;border-radius:7px;border:2px solid ${on?'var(--grn)':'var(--line2)'};background:${on?'var(--grn)':'none'};flex:none"></span><div class="grow"><div class="t" style="${on?'text-decoration:line-through;color:var(--steel2)':''}">${it.n}</div>${it.d?`<div class="d">${it.d}${auto?' · marcado pelo app':''}</div>`:auto?'<div class="d">marcado pelo app</div>':''}</div></button>`}).join('')}</div>`}).join('')}
+ <div class="rows" style="margin-top:18px"><button class="row" onclick="go('dieta')"><div class="grow"><div class="t">Registrar refeição ou água</div></div><span class="chev"></span></button><button class="row" onclick="go('hoje')"><div class="grow"><div class="t">Check-in e treino</div></div><span class="chev"></span></button></div>
+ ${over?'':`<button class="txtbtn" style="margin-top:14px;color:var(--red)" onclick="ask('Cancelar a retomada?',()=>{S.cfg.reset.closed=true;touch('cfg/main');pop()},'Cancelar')">Cancelar retomada</button>`}`};
+async function genReset(){const o=$('#rsai');if(o){o.style.display='';o.innerHTML='<span class="spin"></span> O coach está olhando seus últimos dias…'}const R=S.cfg.reset;
+ try{const t=await aiAsk(`Contexto (JSON): ${ctx(10)}
+
+O atleta começou hoje o protocolo de retomada de 3 dias (Zerar, Base, Ritmo). Motivo: ${R.motivo||'saiu da rotina'}.
+Escreva a mensagem do coach em até 8 linhas:
+- uma frase que acolhe sem passar pano, olhando o que aconteceu nos dados (sono, comida, carga, evento);
+- o que esperar do corpo nesses dias (peso, inchaço, fome, cansaço), para ele não se assustar;
+- 2 ou 3 ajustes específicos para ele nos 3 dias, a partir dos dados;
+- uma frase final de motivação baseada em algo real que ele já fez.
+Tópicos curtos com "- ". Nada de jejum ou treino para compensar.`,{tier:'default',onText:o?streamInto('#rsai'):undefined});
+  R.ai=t;touch('cfg/main');render()}catch(e){const o2=$('#rsai');if(o2)o2.innerHTML=`<p class="mut">${aiErr(e)}</p>`}}
