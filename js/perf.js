@@ -98,17 +98,23 @@ V.avaliacao=()=>{const E=evals().reverse();const pts=E.slice().reverse().map(r=>
  ${pts.length>1?`<div class="panel"><h3>Nota geral do físico</h3>${lineChart(pts)}</div>`:''}
  <div class="panel small mut" style="margin-top:10px">Para comparar certo: mesmo lugar, mesma luz e distância, de manhã, em jejum, corpo inteiro no quadro. Repita a cada 2 a 4 semanas.</div>
  <div class="g3" style="margin-top:12px">${['Frente','Lado','Costas'].map(p=>`<label class="drop" style="padding:14px 6px;${DB.assets||DB.sb?'':'opacity:.5;pointer-events:none'}">${AV[p]?`<img src="${AV[p].url}" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px">`:I.cam}<b style="margin-top:6px">${p}</b><input type="file" accept="image/*" style="display:none" onchange="avPick('${p}',this.files[0])"></label>`).join('')}</div>
- <button class="btn" style="margin-top:12px" onclick="runAvaliacao()" ${aiOn()&&Object.keys(AV).length?'':'disabled'}>Avaliar meu progresso</button>
+ <button class="btn" style="margin-top:12px" onclick="runAvaliacao()" ${aiOn()&&(Object.keys(AV).length||Object.keys(todayPh()).length)&&!(AVST&&AVST.st==='busy')?'':'disabled'}>${AVST&&AVST.st==='err'?'Avaliar de novo':!Object.keys(AV).length&&Object.keys(todayPh()).length?'Avaliar as fotos que já enviei hoje':'Avaliar meu progresso'}</button>
  ${aiOn()?'':'<p class="tiny mut" style="margin-top:8px">A avaliação usa a IA: precisa de internet e da chave configurada.</p>'}
- <div id="avout"></div>
+ <div id="avout">${avStatus()}</div>
  ${E.length?`<div class="sec"><h3>Avaliações</h3></div><div class="rows">${E.map((r,i)=>{const pv=E[i+1];const d=pv?Math.round((r.j.nota_geral-pv.j.nota_geral)*10)/10:null;return`<button class="row" onclick="push('avaliacaoVer','${r.id}')"><div class="ib x" style="font-weight:850;color:${notaCor(r.j.nota_geral)}">${fmtKg(r.j.nota_geral)}</div><div class="grow"><div class="t">${fmtD(dk(new Date(r.t)))}</div><div class="d">${(r.poses||[]).join(', ')}${d!=null?` · ${d>0?'+':''}${fmtKg(d)} vs anterior`:''}</div></div><span class="chev"></span></button>`}).join('')}</div>`:''}`};
 async function avPick(pose,f){if(!f)return;const blob=await shrink(await fileToImg(f),1600);AV[pose]={blob,url:URL.createObjectURL(blob)};render()}
-async function runAvaliacao(){const o=$('#avout');const poses=Object.keys(AV);o.innerHTML='<div class="panel small"><span class="spin"></span> Guardando fotos…</div>';
- try{const items=[];for(const p of poses){const all=Object.values(S.photos).filter(x=>x.pose===p).sort(by('t'));const first=all[0],prev=all[all.length-1];const a=await uploadAsset(AV[p].blob);const id=uid('P');S.photos[id]={id,t:Date.now(),date:dk(),pose:p,asset:a.id,ai:''};touch('photos/'+id);items.push({p,id,blob:AV[p].blob,first,prev:prev&&prev!==first?prev:null})}
-  o.innerHTML='<div class="panel small"><span class="spin"></span> Coach comparando suas fotos…</div>';
+let AVST=null;const avSet=(st,msg)=>{AVST=st?{st,msg}:null;const o=$('#avout');if(o)o.innerHTML=avStatus()};
+const avStatus=()=>!AVST?'':AVST.st==='busy'?`<div class="panel small"><span class="spin"></span> ${esc(AVST.msg)}</div>`:`<div class="panel small" style="border-color:var(--red)">${AVST.msg}</div>`;
+const todayPh=()=>{const m={};Object.values(S.photos).filter(x=>x.date===dk()&&!x.ev).sort(by('t')).forEach(x=>m[x.pose]=x);return m};
+async function runAvaliacao(){if(AVST&&AVST.st==='busy')return;avSet('busy','Guardando fotos…');
+ try{if(!Object.keys(AV).length){const m=todayPh();for(const p of Object.keys(m)){AV[p]={blob:await assetBlob(m[p].asset),pid:m[p].id}}}
+  const poses=Object.keys(AV);const items=[];for(const p of poses){const all=Object.values(S.photos).filter(x=>x.pose===p&&x.date<dk()).sort(by('t'));const first=all[0],prev=all[all.length-1];
+   if(!AV[p].pid){const a=await uploadAsset(AV[p].blob);const id=uid('P');S.photos[id]={id,t:Date.now(),date:dk(),pose:p,asset:a.id,ai:''};touch('photos/'+id);AV[p].pid=id}
+   items.push({p,id:AV[p].pid,blob:AV[p].blob,first,prev:prev&&prev!==first?prev:null})}
+  avSet('busy','Coach analisando suas fotos… pode levar até 1 minuto');
   const imgs=[],lab=[];for(const it of items){if(it.first){try{imgs.push(await assetBlob(it.first.asset));lab.push(`${it.p} · primeira foto (${fmtD(it.first.date)})`)}catch(e){}}if(it.prev){try{imgs.push(await assetBlob(it.prev.asset));lab.push(`${it.p} · foto anterior (${fmtD(it.prev.date)})`)}catch(e){}}imgs.push(it.blob);lab.push(`${it.p} · hoje (${fmtD(dk())})`)}
   const E=evals(),first=E[0],last=E[E.length-1];const b=bodyTrend();
-  const t=await aiAsk(`Contexto (JSON): ${ctx(28)}
+  const ask=()=>aiAsk(`Contexto (JSON): ${ctx(14)}
 Metas e performance (JSON): ${JSON.stringify(perfSummary())}
 Peso: ${b?b.atual+' kg (início '+b.inicio+' kg)':'sem registro'}.
 ${last?`Avaliação anterior (${fmtD(dk(new Date(last.t)))}), mesma régua que você deve manter: ${JSON.stringify({nota_geral:last.j.nota_geral,regioes:Object.fromEntries(Object.entries(last.j.regioes||{}).map(([k,v])=>[k,v.nota]))})}`:'Esta é a primeira avaliação: ela vira a linha de base.'}
@@ -116,12 +122,14 @@ ${first&&first!==last?`Primeira avaliação (${fmtD(dk(new Date(first.t)))}): no
 
 Tarefa: avaliação física por foto, como um treinador experiente e objetivo. As ${imgs.length} imagens estão nesta ordem: ${lab.map((l,i)=>(i+1)+') '+l).join('; ')}.
 Prioridades do atleta: ${goals().prioridades.map(p=>GROUPS[p]).join(', ')}. Notas de 1 a 10 combinam volume muscular e definição visíveis. Mantenha a mesma régua da avaliação anterior: só mude uma nota quando a diferença for visível nas fotos, e diga quando pode ser luz, ângulo ou pump. Não diagnostique nada de saúde.
-Responda SOMENTE com JSON válido:
-{"nota_geral":0,"gordura_faixa":"faixa estimada visualmente, ex. 18 a 22%","confianca":"alta|média|baixa","motivo_confianca":"","resumo":"2 a 3 frases de como ele está hoje","comparacao":"3 a 5 frases: antes × agora, citando datas","regioes":{${Object.keys(GROUPS).map(k=>`"${k}":{"nota":0,"tendencia":"melhorou|igual|piorou|sem base","obs":"1 frase"}`).join(',')}},"prioridades":["3 ações para as próximas 4 semanas ligando treino (Treino D, séries por grupo) e dieta"]}`,{images:imgs,tier:'complex'});
-  const j=parseJSON(t);if(!j||j.nota_geral==null)throw{message:'A IA não devolveu a avaliação no formato esperado. Tente de novo.'};
+Responda SOMENTE com JSON válido, sem texto antes ou depois, com frases curtas:
+{"nota_geral":0,"gordura_faixa":"faixa estimada visualmente, ex. 18 a 22%","confianca":"alta|média|baixa","motivo_confianca":"","resumo":"2 a 3 frases de como ele está hoje","comparacao":"3 a 5 frases: antes × agora, citando datas","regioes":{${Object.keys(GROUPS).map(k=>`"${k}":{"nota":0,"tendencia":"melhorou|igual|piorou|sem base","obs":"1 frase"}`).join(',')}},"prioridades":["3 ações para as próximas 4 semanas ligando treino (séries por grupo) e dieta"]}`,{images:imgs,tier:'complex',json:true});
+  let t=await ask(),j=parseJSON(t);
+  if(!j||j.nota_geral==null){avSet('busy','A resposta veio incompleta. Tentando de novo…');t=await ask();j=parseJSON(t)}
+  if(!j||j.nota_geral==null)throw{message:'A IA respondeu, mas não no formato da avaliação. Suas fotos estão salvas: toque em Avaliar de novo daqui a pouco.'+(t?`<details style="margin-top:8px"><summary class="mut">Ver resposta da IA</summary><div class="md" style="margin-top:6px">${md(t.slice(0,3000))}</div></details>`:'')};
   const id=uid('R');S.reports[id]={id,t:Date.now(),kind:'foto',j,poses,items:items.map(it=>({pose:it.p,hoje:S.photos[it.id].asset,primeira:it.first&&it.first.asset,primeira_d:it.first&&it.first.date}))};
-  items.forEach(it=>{S.photos[it.id].ai=j.resumo;S.photos[it.id].ev=id;touch('photos/'+it.id)});touch('reports/'+id);AV={};push('avaliacaoVer',id)}
- catch(e){o.innerHTML=`<div class="panel small">${e&&e.code?aiErr(e):esc(e&&e.message||'Não deu certo. Tente de novo.')}</div>`}}
+  items.forEach(it=>{S.photos[it.id].ai=j.resumo;S.photos[it.id].ev=id;touch('photos/'+it.id)});touch('reports/'+id);AV={};AVST=null;push('avaliacaoVer',id)}
+ catch(e){avSet('err',e&&e.code?esc(aiErr(e)):(e&&e.message&&/<details/.test(e.message)?e.message:esc(e&&e.message||'Não deu certo. Tente de novo.')))}}
 let EVV='front';
 V.avaliacaoVer=id=>{const r=S.reports[id];if(!r)return hdr('Avaliação');if(!r.j)return`${hdr('Avaliação')}<div class="panel md ai">${md(r.text||'')}</div>`;
  const E=evals(),i=E.findIndex(x=>x.id===id),pv=i>0?E[i-1]:null,fs=E[0]!==r?E[0]:null,j=r.j;

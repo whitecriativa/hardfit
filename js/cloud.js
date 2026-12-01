@@ -16,7 +16,7 @@ const SB={url:'https://vynwypbrtrktnofwdlkc.supabase.co',key:'sb_publishable_5Ea
  async pull(since){const out=[];let from=since||'1970-01-01T00:00:00Z';for(let k=0;k<20;k++){const q=await this.req('/rest/v1/docs?select=path,data,deleted,updated_at&updated_at=gt.'+encodeURIComponent(from)+'&order=updated_at.asc&limit=500');out.push(...q);if(q.length<500)break;from=q[q.length-1].updated_at}return out},
  async upload(blob,ext){const name=this.uid+'/'+uid('f')+'.'+ext;await this.req('/storage/v1/object/hardfit/'+name,{method:'POST',headers:{'Content-Type':blob.type||'application/octet-stream','x-upsert':'true'},body:blob});return name},
  async blob(path){const r=await this.req('/storage/v1/object/authenticated/hardfit/'+path,{raw:true});return r.blob()},
- async ai(prompt,images,tier){return this.req('/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images,tier})})}};
+ async ai(prompt,images,tier,json){return this.req('/functions/v1/coach',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images,tier,json})})}};
 SB.load();
 const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(b)});
 /* arquivos privados: carrega com a sua conta e mostra como blob */

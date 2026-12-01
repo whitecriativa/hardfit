@@ -60,7 +60,7 @@ Já consumido no dia antes disto: ${d.kcal} kcal de um plano de ${d.alvo} kcal. 
 Estime porções pelo tamanho visível (prato, talher, embalagem) e use a tabela TACO e rótulos brasileiros. Bebidas contam (refrigerante, suco, álcool).
 Responda SOMENTE com JSON válido:
 {"titulo":"nome curto do prato","itens":[{"nome":"","porcao":"ex. 150 g ou 2 fatias","kcal":0,"p":0,"c":0,"g":0}],"kcal":0,"p":0,"c":0,"g":0,"fora_do_plano":true,"nivel":"dentro|leve|moderado|alto","vs_plano":"comparação com a refeição prescrita, 1 frase com a diferença em kcal","impacto":"o que isso representa no dia e na meta de peso, 1 a 2 frases, honesto e sem drama","proximo_passo":"o que fazer na próxima refeição e no treino para seguir em frente, sem jejum compensatório nem punição","confianca":"alta|media|baixa"}
-nivel: dentro = até ~15% acima do plano e alimentos parecidos; leve = até ~300 kcal acima; moderado = 300 a 700; alto = acima de 700 ou álcool em quantidade.`,{images:blob?[blob]:undefined,tier:'default'});
+nivel: dentro = até ~15% acima do plano e alimentos parecidos; leve = até ~300 kcal acima; moderado = 300 a 700; alto = acima de 700 ou álcool em quantidade.`,{images:blob?[blob]:undefined,tier:'default',json:true});
  const r=parseJSON(t);if(!r||r.kcal==null)throw{message:'A IA não devolveu um cálculo legível. Tente outra foto ou descreva o prato.'};
  ['kcal','p','c','g'].forEach(x=>r[x]=Math.round(+r[x]||0));return r}
 V.pratoVer=id=>{const f=S.foods[id];if(!f)return hdr('Prato');const r=f.r;const n=NIVEL[r.nivel]||(r.fora_do_plano?NIVEL.moderado:NIVEL.dentro);const d=dayKcal(f.date);
