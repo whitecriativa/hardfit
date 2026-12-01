@@ -206,16 +206,21 @@ V.comparar=()=>{const L=Object.values(S.photos).filter(p=>p.pose===CMP.pose).sor
   <span class="tag" style="position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6)">${fmtDY(A.date)}</span><span class="tag" style="position:absolute;right:8px;top:8px;background:rgba(0,0,0,.6)">${fmtDY(B.date)}</span></div>
  <input type="range" min="0" max="100" value="${CMP.pct}" style="width:100%;margin-top:12px" oninput="CMP.pct=+this.value;$('#cmpA').style.clipPath='inset(0 '+(100-this.value)+'% 0 0)';$('#cmpL').style.left=this.value+'%'">
  <p class="tiny mut" style="text-align:center;margin:4px 0 0">Arraste para ver antes e depois. ${daysBetween(A.date,B.date)} dias entre as fotos.</p>
- <div id="cmpai" class="panel md ai" style="margin-top:12px;display:none"></div>
- <button class="btn" style="margin-top:12px" onclick="cmpAI('${A.id}','${B.id}')" ${aiOn()&&A!==B?'':'disabled'}>O que mudou? Leitura do coach</button>`}`};
+ ${(()=>{const sv=(B.cmp||{})[A.id];const busy=CMPST&&CMPST.key===A.id+B.id&&CMPST.st==='busy';const er=CMPST&&CMPST.key===A.id+B.id&&CMPST.st==='err';
+  return`<div id="cmpai">${busy?`<div class="panel small" style="margin-top:12px"><span class="spin"></span> Comparando as fotos… a IA gratuita pode levar até 1 minuto. Deixe o app aberto.</div>`:er?`<div class="panel small" style="margin-top:12px;border-color:var(--red)">${CMPST.msg}</div>`:sv?`<div class="panel md ai" style="margin-top:12px"><p class="tiny mut">Leitura do coach · ${fmtDY(A.date)} → ${fmtDY(B.date)}</p>${md(sv)}</div>`:''}</div>
+  <button class="btn ${sv?'ghost':''}" style="margin-top:12px" onclick="cmpAI('${A.id}','${B.id}')" ${aiOn()&&A!==B&&!busy?'':'disabled'}>${sv?'Refazer leitura do coach':'O que mudou? Leitura do coach'}</button>`})()}`}`};
+let CMPST=null;
 const daysBetween=(a,b)=>Math.abs(Math.round((parseDk(b)-parseDk(a))/864e5));
-async function cmpAI(a,b){const o=$('#cmpai');o.style.display='';o.innerHTML='<span class="spin"></span> Comparando…';
+async function cmpAI(a,b){if(CMPST&&CMPST.st==='busy')return;CMPST={key:a+b,st:'busy'};render();
  try{const A=S.photos[a],B=S.photos[b];const ba=await assetBlob(A.asset),bb=await assetBlob(B.asset);
-  await aiAsk(`Contexto (JSON): ${ctx(14)}
+  const t=await aiAsk(`Contexto (JSON): ${ctx(14)}
 
 Tarefa: compare duas fotos do físico do atleta na pose ${B.pose}. A primeira imagem é de ${fmtDY(A.date)} e a segunda de ${fmtDY(B.date)} (${daysBetween(A.date,B.date)} dias depois). Peso registrado perto dessas datas está em peso_historico, se houver.
-Como treinador objetivo e respeitoso, em tópicos curtos com "- " (até 10 linhas): o que mudou região por região, o que pode ser só luz, ângulo ou pump, como isso conversa com o protocolo, a dieta e os exames, e a prioridade para as próximas 4 semanas.`,{images:[ba,bb],tier:'default',onText:streamInto('#cmpai')})}
- catch(e){o.innerHTML=`<p class="mut">${e&&e.code?aiErr(e):esc(e&&e.message||'Erro')}</p>`}}
+Como treinador objetivo e respeitoso, em tópicos curtos com "- " (até 10 linhas): o que mudou região por região, o que pode ser só luz, ângulo ou pump, como isso conversa com o protocolo, a dieta e os exames, e a prioridade para as próximas 4 semanas.`,{images:[ba,bb],tier:'default'});
+  if(!t||!t.trim())throw{message:'A IA não devolveu texto. Tente de novo.'};
+  B.cmp=B.cmp||{};B.cmp[a]=t;touch('photos/'+b);CMPST=null}
+ catch(e){CMPST={key:a+b,st:'err',msg:e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Erro')}}
+ render()}
 
 /* ===== COACH: uma conversa só, que também age ===== */
 V.coach=()=>{const M=S.chat.msgs||[];after.push(()=>{const e=$('#chatend');e&&M.length&&e.scrollIntoView()});
