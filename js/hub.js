@@ -108,18 +108,21 @@ foto do corpo de março do ano passado" oninput="REG.txt=this.value">${esc(R.txt
  </div>
  <div class="ff"><button class="btn" id="regbtn" onclick="regSend()">${aiOn()?'Registrar':'Salvar no diário'}</button></div>`}
 async function regAdd(fl){REG.txt=($('#regt')||{}).value||REG.txt;for(const f of [...fl].slice(0,8)){const pdf=/pdf/.test(f.type)||/\.pdf$/i.test(f.name);REG.files.push({f,pdf,url:pdf?null:URL.createObjectURL(f)})}drawReg()}
-const regSt=t=>{const e=$('#regst');if(e)e.innerHTML=t?`<div class="panel small" style="margin-top:12px"><span class="spin"></span> ${esc(t)}</div>`:''};
+let REGT=null;const regSt=t=>{clearInterval(REGT);const e=$('#regst');if(!e)return;if(!t){e.innerHTML='';return}const t0=Date.now();const draw=()=>{const s=Math.round((Date.now()-t0)/1000);e.innerHTML=`<div class="panel small" style="margin-top:12px"><span class="spin"></span> ${esc(t)}${s>4?` <span class="mut">${s}s</span>`:''}${s>20?'<div class="tiny mut" style="margin-top:6px">A IA gratuita está lenta agora. Deixe o app aberto nesta tela.</div>':''}</div>`};draw();REGT=setInterval(draw,1000)};
 async function regSend(){if(REG.busy)return;REG.txt=($('#regt')||{}).value||'';const txt=REG.txt.trim(),k=regDate();
  if(!txt&&!REG.files.length){toast('Escreva algo ou anexe uma foto');return}
  if(!aiOn()){if(txt){const d=day(k);d.notes=d.notes||[];d.notes.push({t:Date.now(),txt});touch('days/'+k)}REG.out={resposta:REG.files.length?'Sem internet agora: o texto foi para o diário. As fotos precisam da IA para serem identificadas, mande de novo quando tiver sinal.':'',itens:txt?[{t:'Anotado no diário',d:fmtD(k)}]:[]};drawReg();return}
  REG.busy=true;const b=$('#regbtn');if(b)b.disabled=true;
- try{const out=await regRoute(txt,REG.files,k);REG.out=out}catch(e){REG.busy=false;if(b)b.disabled=false;const el=$('#regst');if(el)el.innerHTML=`<div class="panel small" style="margin-top:12px;border-color:var(--red)">${e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Não deu certo. Tente de novo.')}</div>`;return}
+ try{const out=await regRoute(txt,REG.files,k);REG.out=out}catch(e){regSt('');REG.busy=false;if(b)b.disabled=false;const imgs=REG.files.filter(x=>!x.pdf).length;const el=$('#regst');if(el)el.innerHTML=`<div class="panel small" style="margin-top:12px;border-color:var(--red)">${e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Não deu certo. Tente de novo.')}${imgs?`<p style="margin:10px 0 8px">Se forem fotos do corpo, salve sem a IA e compare depois:</p><button class="btn sm" onclick="regSaveBody()">Salvar ${imgs} foto(s) do corpo em ${fmtDY(k)}</button><p class="tiny mut" style="margin:6px 0 0">Ordem: 1ª frente, 2ª lado, 3ª costas.</p>`:''}</div>`;return}
  REG.busy=false;drawReg();render()}
 
+async function regSaveBody(){const k=regDate();const imgs=REG.files.filter(x=>!x.pdf);const P=['Frente','Lado','Costas'];regSt('Guardando as fotos…');let n=0;
+ try{for(const[i,x]of imgs.entries()){const bl=(REG.full&&REG.full[i])||await shrink(await fileToImg(x.f),1600);const a=await uploadAsset(bl);const id=uid('P');S.photos[id]={id,t:Date.now(),date:k,pose:P[i%3],asset:a.id,ai:''};touch('photos/'+id);n++}}catch(e){regSt('');toast('Falha ao enviar: '+(e&&e.message||'erro'));return}
+ regSt('');REG.out={resposta:'',itens:[{t:n+' foto(s) do corpo salvas',d:'Em '+fmtDY(k)+'. Toque para comparar',go:"go('evolucao');push('comparar')",c:'var(--yel)'}]};drawReg();render()}
 async function regRoute(txt,files,k){const itens=[];let resposta='';
  const pdfs=files.filter(x=>x.pdf).map(x=>x.f);const imgs=files.filter(x=>!x.pdf);
  regSt(imgs.length?'Olhando as fotos…':'Entendendo…');
- const blobs=[];for(const x of imgs)blobs.push(await shrink(await fileToImg(x.f),1280));
+ const blobs=[],full=[];for(const x of imgs){const im=await fileToImg(x.f);blobs.push(await shrink(im,896));full.push(await shrink(im,1600))}if(REG)REG.full=full;
  let r={acoes:[],imagens:[],resposta:''};
  if(txt||blobs.length){const t=await aiAsk(`Contexto (JSON): ${ctx(7)}
 
@@ -146,11 +149,11 @@ Não invente ações que ele não descreveu.`,{images:blobs.length?blobs:undefin
  // fotos do corpo
  const corpo=r.imagens.filter(x=>x.tipo==='corpo'&&blobs[+x.i]);
  if(corpo.length){regSt('Guardando as fotos do corpo…');for(const x of corpo){const date=/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')&&x.data<=dk()?x.data:k;const pose=['Frente','Lado','Costas'].includes(x.pose)?x.pose:'Frente';
-   const a=await uploadAsset(blobs[+x.i]);const id=uid('P');S.photos[id]={id,t:Date.now(),date,pose,asset:a.id,ai:''};touch('photos/'+id)}
+   const a=await uploadAsset(full[+x.i]);const id=uid('P');S.photos[id]={id,t:Date.now(),date,pose,asset:a.id,ai:''};touch('photos/'+id)}
   const ds=[...new Set(corpo.map(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')?x.data:k))];
   itens.push({t:corpo.length+' foto(s) do corpo',d:'Linha do tempo em '+ds.map(fmtDY).join(', ')+'. Toque para comparar',go:"go('evolucao');push('comparar')",c:'var(--yel)'})}
  // pratos: anexa a foto ao registro de alimento
- for(const a of r.acoes.filter(a=>a.tipo==='alimento'&&a.img!=null&&blobs[+a.img])){try{a.foto=(await uploadAsset(blobs[+a.img])).id}catch(e){}}
+ for(const a of r.acoes.filter(a=>a.tipo==='alimento'&&a.img!=null&&blobs[+a.img])){try{a.foto=(await uploadAsset(full[+a.img])).id}catch(e){}}
  // exames (imagens marcadas como exame + PDFs)
  const exF=[...pdfs,...r.imagens.filter(x=>x.tipo==='exame'&&imgs[+x.i]).map(x=>imgs[+x.i].f)];
  if(exF.length){const{r:er,imgs:eim}=await aiExam(exF,regSt);regSt('Guardando o exame…');const ids=[];for(const bb of eim){try{ids.push((await uploadAsset(bb)).id)}catch(e){}}

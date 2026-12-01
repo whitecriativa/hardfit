@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 // HardFit coach: recebe o prompt (e imagens) do app e chama a IA.
 // Usa a API do Claude se ANTHROPIC_API_KEY existir; senão, o Gemini gratuito do Google (GEMINI_API_KEY).
-// No Gemini, tenta de novo e troca de modelo gratuito quando um deles está sobrecarregado.
+// No Gemini, tenta de novo e troca de modelo gratuito quando um deles está sobrecarregado ou lento.
 // json: true pede resposta em JSON puro (avaliação por foto, calorias, planos) e dá mais espaço para a resposta.
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -44,17 +44,29 @@ async function viaGemini(key: string, prompt: string, images: string[], tier: st
   if (asJson) generationConfig.responseMimeType = "application/json";
   const body = JSON.stringify({ contents: [{ role: "user", parts }], generationConfig });
   let last = { code: "api_error", message: "Erro na API do Gemini" }, lastStatus = 502;
+  const t0 = Date.now(), BUDGET = 100000; // o celular desiste se demorar demais: no máximo ~100 s no total
   for (const model of GEMINI_MODELS()) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body,
-      });
+      const left = BUDGET - (Date.now() - t0);
+      if (left < 8000) break;
+      let r: Response;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body,
+          signal: AbortSignal.timeout(Math.min(tier === "complex" ? 70000 : 40000, left)),
+        });
+      } catch (e) {
+        console.log(JSON.stringify({ model, timeout: true, ms: Date.now() - t0 }));
+        last = { code: "overloaded", message: "A IA demorou demais para responder" }; lastStatus = 503;
+        break; // demorou: passa para o próximo modelo
+      }
       const out = await r.json().catch(() => ({}));
+      if (!r.ok) console.log(JSON.stringify({ model, status: r.status, ms: Date.now() - t0, msg: String(out?.error?.message || "").slice(0, 160) }));
       if (r.ok) {
         const cand = out.candidates?.[0];
         const text = (cand?.content?.parts || []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("");
         const stop = cand?.finishReason || out.promptFeedback?.blockReason || "";
-        console.log(JSON.stringify({ model, tier, json: asJson, images: images.length, stop, chars: text.length }));
+        console.log(JSON.stringify({ model, tier, json: asJson, images: images.length, stop, chars: text.length, ms: Date.now() - t0 }));
         if (text && stop !== "MAX_TOKENS") return { text, model, stop };
         if (/SAFETY|PROHIBITED|BLOCK/i.test(stop)) { last = { code: "blocked", message: "A IA do Google recusou as imagens (filtro de segurança). Tente com short ou bermuda e fundo neutro." }; lastStatus = 422; break; }
         last = { code: "empty", message: stop === "MAX_TOKENS" ? "A resposta da IA ficou grande demais e veio cortada" : "A IA não devolveu texto" };
@@ -64,10 +76,10 @@ async function viaGemini(key: string, prompt: string, images: string[], tier: st
       const msg = out?.error?.message || "Erro na API do Gemini";
       last = { code: r.status === 429 ? "rate_limited" : r.status === 503 ? "overloaded" : "api_error", message: msg };
       lastStatus = r.status === 429 ? 429 : 503;
-      if (r.status === 503 || r.status === 500) { await sleep(1500 * (attempt + 1)); continue; }
+      if ((r.status === 503 || r.status === 500) && attempt === 0) { await sleep(1200); continue; }
       break;
     }
-    if (last.code === "blocked") break;
+    if (last.code === "blocked" || Date.now() - t0 > BUDGET - 8000) break;
     if (last.code === "api_error" && !/not found|not supported|unavailable|quota|exhausted/i.test(last.message)) break;
   }
   return { err: last, status: lastStatus };
