@@ -22,6 +22,7 @@ ctx=function(days=14){let o;try{o=JSON.parse(ctxBase(days))}catch(e){return ctxB
  const E=evals();const ev=E[E.length-1];if(ev)o.avaliacao_fisica={data:dk(new Date(ev.t)),nota_geral:ev.j.nota_geral,gordura_faixa:ev.j.gordura_faixa,prioridades:ev.j.prioridades,primeira:E[0]!==ev?{data:dk(new Date(E[0].t)),nota_geral:E[0].j.nota_geral}:null};
  const P=Object.values(S.photos);if(P.length){const ds=[...new Set(P.map(p=>p.date))].sort();o.fotos_corpo={datas:ds.slice(-6),total:P.length}}
  const W=Object.values(S.body).filter(b=>b.peso).sort(by('date'));if(W.length)o.peso_historico=W.slice(-8).map(b=>({d:b.date,kg:b.peso}));
+ const fa=faseAtual();if(fa)o.fase_atual={nome:fa.D.nome,semana:fa.sem+' de '+fa.D.semanas,etapa:fa.et[2],objetivo:fa.D.objetivo,habitos:fa.D.habitos.map(x=>x.n),regras:fa.D.blocos.map(([t,L])=>t+': '+L.join('; ')),habitos_7_dias:lastDays(7).map(k=>({d:k,feitos:Object.keys(((S.days[k]||{}).hab)||{}).filter(x=>((S.days[k]||{}).hab)[x])}))};
  o.modo_do_dia=dayMode().k;return JSON.stringify(o)};
 
 /* leitura do dia integrada (substitui a leitura só do check-in) */
@@ -42,9 +43,9 @@ function dayMode(){const st=typeof resetState==='function'?resetState():null;if(
  const why=resetReason();if(why)return{k:'sugere',why};return{k:'normal'}}
 
 /* ===== HOJE ===== */
-V.hoje=()=>{const d=new Date(),k=dk(),h=d.getHours();const D=S.days[k]||{};const r=readiness(k);const m=dayMode();
+V.hoje=()=>{ensureFase();const d=new Date(),k=dk(),h=d.getHours();const D=S.days[k]||{};const r=readiness(k);const m=dayMode();
  const greet=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';const ws=weekSummary();const act=activeSet();const water=D.water||0;const kc=dayKcal(k);const meals=D.meals||{};
- const tagM=m.k==='reset'?`<span class="tag"><i style="background:var(--grn)"></i>Retomada ${m.st.over?'concluída':'dia '+(m.st.i+1)+'/3'}</span>`:m.k==='evento'?`<span class="tag"><i style="background:var(--yel)"></i>${daysTo(m.e.date)>0?daysTo(m.e.date)+' dias para '+esc(m.e.name):esc(m.e.name)}</span>`:'';
+ const fa=faseAtual();const tagM=m.k==='reset'?`<span class="tag"><i style="background:var(--grn)"></i>Retomada ${m.st.over?'concluída':'dia '+(m.st.i+1)+'/3'}</span>`:m.k==='evento'?`<span class="tag"><i style="background:var(--yel)"></i>${daysTo(m.e.date)>0?daysTo(m.e.date)+' dias para '+esc(m.e.name):esc(m.e.name)}</span>`:'';
  const treino=S.cfg.flex?[nextSession()]:todayActs();
  return`<div class="between" style="margin:8px 0 18px"><div class="brand">${plateMark()} HardFit</div><div class="flex" style="gap:10px"><span id="syncdot" class="sync ${DB.status}"><i></i>${syncLabel()}</span><button class="ib" onclick="push('ajustes')" aria-label="Ajustes">${I.gear}</button></div></div>
  <h1>${greet}, ${esc(S.cfg.name)}</h1><div class="lead">${DOW[d.getDay()]}, ${d.getDate()} de ${MON[d.getMonth()]}</div>
@@ -53,7 +54,7 @@ V.hoje=()=>{const d=new Date(),k=dk(),h=d.getHours();const D=S.days[k]||{};const
  <div class="panel" style="margin-top:18px;padding:18px">
   <div class="flex" style="gap:14px;align-items:center">
    <div class="plate" style="width:84px;height:84px;flex:none">${plateSVG(r?r.score:null,r?r.c:'#30353b')}<div class="c"><b style="font-size:26px">${r?r.score:'–'}</b><span style="font-size:9px">prontidão</span></div></div>
-   <div style="flex:1;min-width:0"><h3>Coach do dia</h3><div style="margin-top:6px">${tagM||(r?`<span class="tag"><i style="background:${r.c}"></i>${r.label}</span>`:'')}</div></div>
+   <div style="flex:1;min-width:0"><h3>Coach do dia</h3><div class="flex" style="margin-top:6px;gap:6px;flex-wrap:wrap">${tagM||(r?`<span class="tag"><i style="background:${r.c}"></i>${r.label}</span>`:'')}${fa?`<button class="tag" onclick="push('fase')"><i style="background:var(--grn)"></i>Glicose · sem ${fa.sem}</button>`:''}</div></div>
   </div>
   ${m.k==='sugere'?`<div style="margin-top:14px;padding:12px;border-radius:12px;background:var(--s2)"><p class="small" style="margin:0 0 10px">${esc(m.why)}. Três dias simples para voltar à constância, sem culpa e sem compensar.</p><div class="flex" style="gap:8px"><button class="btn sm" onclick="startReset(${JSON.stringify(m.why).replace(/"/g,'&quot;')})">Começar retomada</button><button class="btn sm ghost" onclick="S.cfg.resetDismiss=dk();touch('cfg/main');render()">Agora não</button></div></div>`:''}
   ${!r?`<p class="small mut" style="margin:14px 0 12px">Comece pelo check-in: 30 segundos e o coach monta o seu dia com tudo o que sabe de você.</p><button class="btn blue" onclick="startCheckin()">Fazer check-in</button>`:`<div id="aibox" style="margin-top:14px">${D.ai?`<div class="ai md">${md(D.ai)}</div>`:aiOn()?`<button class="btn sm blue" onclick="runCheckinAI()">Gerar leitura do dia</button>`:`<p class="small">${r.rec}</p>`}</div>`}
@@ -65,6 +66,7 @@ V.hoje=()=>{const d=new Date(),k=dk(),h=d.getHours();const D=S.days[k]||{};const
 
  <div class="sec"><h3>Plano de hoje</h3><button onclick="push('dia',dk())">Ver o dia</button></div>
  <div class="rows">${treino.map(a=>actRow(a,k)).join('')||`<div class="row"><div class="grow mut">Sem treino planejado</div></div>`}</div>
+ ${faseHabitos(k)}
  <div class="panel" style="margin-top:10px"><div class="between"><h3>Refeições</h3><button class="small" style="color:var(--blue)" onclick="push('dietaP')">Dieta completa</button></div>
   <div class="chips" style="margin-top:12px">${DIET.meals.map((ml,i)=>`<button class="chip ${meals[i]?'on':''}" style="${meals[i]?'background:var(--grn);color:#10261a;border-color:var(--grn)':''}" onclick="toggleMeal('${k}',${i})">${meals[i]?'✓ ':''}${ml.n.replace(' da manhã','').replace(' da tarde','')}</button>`).join('')}</div>
   <div class="between small" style="margin-top:12px"><span class="mut">${kc.reg?`${kc.kcal} de ${kc.alvo} kcal${kc.furos?', '+kc.furos+' fora do plano':''}`:'Toque na refeição que você fez'}</span><button style="color:var(--blue)" onclick="openReg()">Comi outra coisa</button></div></div>
@@ -264,7 +266,46 @@ function chatApply(acoes){const k=dk(),done=[];const acts=acoes.map(a=>({...a,da
 /* ===== AJUSTES (engrenagem) ===== */
 V.ajustes=()=>`${hdr('Ajustes')}<p class="small mut" style="margin-top:-6px"><span id="syncdot" class="sync ${DB.status}"><i></i>${syncLabel()}</span></p>
  <div class="sec"><h3>Seu plano</h3></div>
- <div class="rows">${[['metas','Metas',`${goals().peso_meta!=null?'Peso meta '+fmtKg(goals().peso_meta)+' kg, ':''}${goals().forca_sem} academia e ${goals().crossfit_sem} CrossFit por semana`],['contexto','Sobre você','Rotina, remédios, o que te motiva. O coach usa em tudo'],['dietaP','Protocolo de dieta','As refeições prescritas e as opções'],['compras','Lista de compras',''],['semana','Dias de treino',S.cfg.flex?'Livre, sem dia fixo':'Dias fixos'],['corrida','Plano de corrida',''],['metodo','Como o app decide','Prontidão, progressão de carga, zonas e calorias']].map(([v,t,d])=>`<button class="row" onclick="push('${v}')"><div class="grow"><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:''}</div><span class="chev"></span></button>`).join('')}</div>
+ <div class="rows">${[['metas','Metas',`${goals().peso_meta!=null?'Peso meta '+fmtKg(goals().peso_meta)+' kg, ':''}${goals().forca_sem} academia e ${goals().crossfit_sem} CrossFit por semana`],['contexto','Sobre você','Rotina, remédios, o que te motiva. O coach usa em tudo'],['fase','Protocolo e fase atual',faseAtual()?faseAtual().D.nome+', semana '+faseAtual().sem:'Dieta e treino do protocolo'],['compras','Lista de compras',''],['semana','Dias de treino',S.cfg.flex?'Livre, sem dia fixo':'Dias fixos'],['corrida','Plano de corrida',''],['metodo','Como o app decide','Prontidão, progressão de carga, zonas e calorias']].map(([v,t,d])=>`<button class="row" onclick="push('${v}')"><div class="grow"><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:''}</div><span class="chev"></span></button>`).join('')}</div>
  <div class="sec"><h3>Conta e dados</h3></div>
  <div class="rows"><button class="row" onclick="push('sync')"><div class="grow"><div class="t">${IS_CLAUDE()?'Sincronizar':'Conta e sincronização'}</div><div class="d">${IS_CLAUDE()?'Trazer treinos do app offline':SB.on?syncLabel():'Ative para salvar na nuvem e usar a IA'}</div></div><span class="chev"></span></button><button class="row" onclick="push('saude')"><div class="grow"><div class="t">Apple Saúde e Watch</div><div class="d">Passos, kcal, FC de repouso e distâncias</div></div><span class="chev"></span></button><button class="row" onclick="push('dados')"><div class="grow"><div class="t">Backup</div><div class="d">Exportar ou restaurar</div></div><span class="chev"></span></button><button class="row" onclick="editName()"><div class="grow"><div class="t">Nome</div><div class="d">${esc(S.cfg.name)}</div></div><span class="chev"></span></button></div>`;
 V.mais=V.ajustes;
+
+/* ===== Fases: camada por cima do protocolo base (dieta e treino do coach continuam iguais) ===== */
+const FASES={glicose:{nome:'Fase 2: controle da glicose',semanas:12,
+ objetivo:'Baixar a hemoglobina glicada até o próximo exame (cerca de 3 meses), seguir rumo aos 98 kg e manter a força.',
+ base:'Continua igual: as refeições e opções da dieta do protocolo, treinos A, B e C, cardio Z2 e 5 L de água.',
+ habitos:[
+  {id:'med',n:'Glifage junto da refeição',d:'Na dose e no horário da receita, junto com a comida'},
+  {id:'ordem',n:'Salada e proteína antes do carboidrato',d:'No almoço e no jantar'},
+  {id:'cam1',n:'Caminhada de 10 a 15 min depois do almoço',d:'Baixa o pico de glicose da refeição'},
+  {id:'cam2',n:'Caminhada de 10 a 15 min depois do jantar',d:'Pode ser em casa ou na rua, ritmo leve'}],
+ blocos:[
+  ['Dieta',['Mesmas refeições e opções do protocolo, sem aumentar o carboidrato do jantar','Psyllium e vegetais em todas as refeições principais, como já está no plano','Bebidas só sem açúcar; álcool raro e pouco','Fora do plano, registre pelo + para o coach ver o impacto']],
+  ['Treino',['Musculação 3 a 4 vezes por semana: o músculo é o maior consumidor de glicose','Z2 como já está; CrossFit até 2 vezes por semana','Nada de treino longo (mais de 1 hora) em jejum','Em treino longo, prova ou evento, leve algo de açúcar rápido']],
+  ['Sono',['Meta de 7 horas, mesmo horário de deitar','Noite ruim: registre no check-in, o coach ajusta o treino do dia']],
+  ['Acompanhamento',['Peso uma vez por semana, em jejum, no mesmo dia','Nas 2 primeiras semanas, anote enjoo, diarreia ou gases pelo +; se atrapalhar, fale com o médico','Próximo exame: glicada, glicemia de jejum e vitamina B12 (peça ao médico)']],
+  ['Sinais de atenção',['Tremor, suor frio, tontura ou confusão no treino: pare e coma','Formigamento nos pés ou nas mãos: avise o médico (B12)','Dúvida sobre dose ou outro remédio: sempre com o médico que receitou']]],
+ etapas:[[1,2,'Adaptação','O estômago se acostuma com o remédio. Treino normal; se tiver enjoo, intensidade moderada'],[3,12,'Constância','Os hábitos viram rotina. É aqui que a glicada cai']]}};
+function faseAtual(){const F=S.cfg.fase;if(!F||F.fim&&F.fim<dk())return null;const D=FASES[F.id];if(!D)return null;const sem=Math.floor((parseDk(dk())-parseDk(F.inicio))/864e5/7)+1;const et=D.etapas.find(e=>sem>=e[0]&&sem<=e[1])||D.etapas[D.etapas.length-1];return{F,D,sem:Math.min(sem,D.semanas),et}}
+function startFase(id){S.cfg.fase={id,inicio:dk(),fim:addDays(dk(),FASES[id].semanas*7)};touch('cfg/main')}
+function ensureFase(){if(S.cfg.fase||S.cfg.faseAuto)return;S.cfg.faseAuto=1;S.cfg.fase={id:'glicose',inicio:'2026-12-02',fim:addDays('2026-12-02',84)};touch('cfg/main')}
+function habTog(k,id){const d=day(k);d.hab=d.hab||{};d.hab[id]=!d.hab[id];d.wt=Date.now();touch('days/'+k);render()}
+function faseHabitos(k){const f=faseAtual();if(!f)return'';const h=((S.days[k]||{}).hab)||{};const n=f.D.habitos.filter(x=>h[x.id]).length;
+ return`<div class="panel"><div class="between"><h3>Hábitos da fase</h3><button class="small" style="color:var(--blue)" onclick="push('fase')">Semana ${f.sem} de ${f.D.semanas}</button></div>
+ ${f.D.habitos.map(x=>`<button class="flex" style="gap:12px;padding:9px 0;width:100%;text-align:left;align-items:flex-start" onclick="habTog('${k}','${x.id}')"><span style="width:22px;height:22px;border-radius:7px;border:2px solid ${h[x.id]?'var(--grn)':'var(--line2)'};background:${h[x.id]?'var(--grn)':'none'};flex:none;margin-top:1px"></span><span><span class="small" style="font-weight:650;${h[x.id]?'text-decoration:line-through;color:var(--steel2)':''}">${x.n}</span><br><span class="tiny mut">${x.d}</span></span></button>`).join('')}
+ <div class="bar" style="margin-top:8px"><i style="width:${n/f.D.habitos.length*100}%;background:var(--grn)"></i></div></div>`}
+V.fase=()=>{const f=faseAtual();if(!f)return`${hdr('Protocolo')}<p class="small mut">Sem fase ativa. A dieta e o treino do protocolo seguem como base.</p><button class="btn" onclick="startFase('glicose');render()">Começar a fase de controle da glicose</button><div class="rows" style="margin-top:14px"><button class="row" onclick="push('dietaP')"><div class="grow"><div class="t">Dieta do protocolo</div></div><span class="chev"></span></button></div>`;
+ const{F,D,sem,et}=f;const H=lastDays(7).map(k=>((S.days[k]||{}).hab)||{});const adesao=Math.round(H.reduce((a,h)=>a+D.habitos.filter(x=>h[x.id]).length,0)/(7*D.habitos.length)*100);
+ return`${hdr('Protocolo e fase atual')}
+ <div class="panel" style="border-color:var(--grn)"><div class="between"><h3>${D.nome}</h3><span class="tag"><i style="background:var(--grn)"></i>Semana ${sem}/${D.semanas}</span></div>
+  <p class="small" style="margin:8px 0 0">${D.objetivo}</p>
+  <div class="bar" style="margin:12px 0 6px"><i style="width:${sem/D.semanas*100}%;background:var(--grn)"></i></div>
+  <p class="tiny mut" style="margin:0">De ${fmtDY(F.inicio)} a ${fmtDY(F.fim)}. Etapa agora: <b>${et[2]}</b>. ${et[3]}.</p>
+  <p class="tiny mut" style="margin:6px 0 0">Hábitos cumpridos nos últimos 7 dias: <b>${adesao}%</b></p></div>
+ <div class="panel"><h3>O que não muda</h3><p class="small" style="margin:6px 0 10px">${D.base}</p><button class="btn ghost sm" onclick="push('dietaP')">Ver a dieta do protocolo</button></div>
+ <div class="sec"><h3>Hábitos de todo dia</h3></div><div class="panel small">${D.habitos.map(x=>`<p style="margin:0 0 8px"><b>${x.n}.</b> <span class="mut">${x.d}.</span></p>`).join('')}<p class="tiny mut" style="margin:0">Eles aparecem para marcar no Plano de hoje.</p></div>
+ ${D.blocos.map(([t,L])=>`<div class="sec"><h3>${t}</h3></div><div class="panel small">${L.map(x=>`<div class="flex" style="gap:10px;align-items:flex-start;margin-bottom:8px"><span class="sw" style="background:${t==='Sinais de atenção'?'var(--red)':'var(--steel2)'};margin-top:6px"></span><span>${x}</span></div>`).join('')}</div>`).join('')}
+ <div class="sec"><h3>Etapas</h3></div><div class="rows">${D.etapas.map(e=>`<div class="row"><span class="sw" style="background:${e===et?'var(--grn)':'var(--steel2)'}"></span><div class="grow"><div class="t">Semanas ${e[0]} a ${e[1]}: ${e[2]}</div><div class="d">${e[3]}</div></div></div>`).join('')}</div>
+ <p class="tiny mut" style="margin-top:14px">Este plano organiza hábitos e não substitui a orientação do médico. Dose e horário do remédio seguem a receita.</p>
+ <button class="txtbtn" style="margin-top:10px;color:var(--red)" onclick="ask('Encerrar a fase? A dieta e o treino do protocolo continuam.',()=>{S.cfg.fase.fim=addDays(dk(),-1);touch('cfg/main');pop()},'Encerrar')">Encerrar fase</button>`};
