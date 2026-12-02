@@ -205,13 +205,16 @@ function forcaView(){
 let sessIv=null,PSE={};
 const exList=k=>SESS[k].ex.map(e=>e==='BISET'?BISET_ABS:{type:'std',id:e,name:EX[e].n});
 function openSession(k){const open=()=>{ACTIVE={sess:k,start:null,done:{},cur:0,date:dk()};saveActive();TAB='treinar';STACK=[['sessao',[k]]];render();scrollTo(0,0)};
+ if(ACTIVE&&ACTIVE.date&&ACTIVE.date<dk()&&!ACTIVE.dateSet){const n=Object.keys(ACTIVE.done||{}).length;
+  if(!n){open();return}
+  ask(`Ficou aberto um ${SESS[ACTIVE.sess].name} de ${fmtD(ACTIVE.date)}, nunca finalizado (${n} exercício(s) feitos). Descartar e começar o treino de hoje?`,open,'Começar hoje');return}
  if(ACTIVE&&ACTIVE.sess===k){TAB='treinar';STACK=[['sessao',[k]]];render();return}
  if(ACTIVE&&Object.keys(ACTIVE.done).length){ask(`Você tem o ${SESS[ACTIVE.sess].name} em andamento. Descartar e abrir o ${SESS[k].name}?`,open,'Descartar e abrir');return}open()}
 V.sessao=k=>{
  const A=ACTIVE;if(!A)return'';const list=exList(k);const e=list[A.cur];
  after.push(()=>{clearInterval(sessIv);sessIv=setInterval(()=>{const c=$('#sclock');if(!c){clearInterval(sessIv);return}if(ACTIVE&&ACTIVE.start)c.textContent=mmss((Date.now()-ACTIVE.start)/1000)},1000);const n=$('.exnav .on');n&&n.scrollIntoView({inline:'center',block:'nearest'})});
  return`${hdr(SESS[k].name,`<span class="clock ${A.start?'run':''}" id="sclock">${A.start?mmss((Date.now()-A.start)/1000):'0:00'}</span>`)}
- <div class="flex" style="margin:-8px 0 12px;gap:8px"><span class="small mut">Data do treino</span><input type="date" value="${A.date||dk()}" max="${dk()}" style="width:auto;padding:7px 10px;font-size:14px" onchange="ACTIVE.date=this.value||dk();saveActive()"></div>
+ <div class="flex" style="margin:-8px 0 12px;gap:8px"><span class="small mut">Data do treino</span><input type="date" value="${A.date||dk()}" max="${dk()}" style="width:auto;padding:7px 10px;font-size:14px" onchange="ACTIVE.date=this.value||dk();ACTIVE.dateSet=1;saveActive()"></div>
  <div class="exnav">${list.map((x,i)=>{const d=(A.done[x.id]||[]).length,tot=x.type==='biset'?x.sets*2:5;return`<button class="${i===A.cur?'on':''} ${d>=tot&&i!==A.cur?'ok':''}" onclick="ACTIVE.cur=${i};saveActive();render()">${x.type==='biset'?'Abs':i+1}</button>`}).join('')}</div>
  <div class="panel">${e.type==='biset'?bisetCard(e):stdCard(e,list.length)}</div>
  <div class="g2" style="margin-top:4px"><button class="btn ghost" onclick="moveEx(-1)" ${A.cur?'':'disabled'}>Anterior</button><button class="btn ghost" onclick="moveEx(1)" ${A.cur<list.length-1?'':'disabled'}>Próximo</button></div>
@@ -256,7 +259,7 @@ function cancelSession(){ask('Descartar esta sessão? Nada dela será salvo.',()
 function finishSession(){
  const A=ACTIVE;const sets=[];Object.values(A.done).forEach(a=>a.forEach(s=>sets.push(s)));if(!sets.length){toast('Nenhuma série registrada');return}
  sets.forEach(s=>{const L=S.cfg.loads[s.id]=S.cfg.loads[s.id]||{};L[Math.min(s.set,4)]={kg:s.kg,reps:s.reps}});
- const end=Date.now(),id=uid('L');const log={id,sess:A.sess,date:A.date||dk(new Date(A.start||end)),start:A.start||end,end,sets};
+ const end=Date.now(),id=uid('L');const log={id,sess:A.sess,date:(A.dateSet?A.date:dk(new Date(A.start||end)))||dk(),start:A.start||end,end,sets};
  S.logs[id]=log;touch('logs/'+id);touch('cfg/main');ACTIVE=null;saveActive();restStop();STACK=[];render();
  const vol=sets.reduce((a,s)=>a+s.kg*s.reps,0),min=Math.round((end-log.start)/6e4);const p=sets.filter(s=>s.pse).map(s=>s.pse);
  openSheet(`<h2>Sessão salva</h2><div class="strip" style="margin:16px 0;grid-template-columns:repeat(3,1fr)"><div><b>${min}</b><span>minutos</span></div><div><b>${sets.length}</b><span>séries</span></div><div><b>${Math.round(vol).toLocaleString('pt-BR')}</b><span>kg de volume</span></div></div><p class="small mut">${p.length?'PSE médio '+fmtKg(Math.round(p.reduce((a,b)=>a+b,0)/p.length*10)/10)+'. ':''}As sugestões de carga da próxima vez já consideram esta sessão. Se gravou no Watch como Força Funcional, o treino já está no app Saúde.</p><button class="btn" style="margin-top:12px" onclick="closeSheet()">Fechar</button>`)}
