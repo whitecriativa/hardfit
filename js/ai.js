@@ -18,7 +18,7 @@ function ctx(days=14){
  const ks=lastDays(days);
  const ci=ks.map(k=>{const d=S.days[k]||{};const c=d.ci;return c?{d:k,fadiga:c.fadiga,sono:c.sono,dor:c.dor,estresse:c.estresse,humor:c.humor,dores:Object.entries(c.pain||{}).map(([r,v])=>regName(r)+' '+PAIN[v.l].n+(v.note?' ('+v.note+')':'')),obs:c.obs||undefined}:null}).filter(Boolean);
  const logs=Object.values(S.logs).sort(by('start')).slice(-6).map(l=>{const ex={};l.sets.forEach(s=>{if(s.set>=2||s.bi){const e=ex[s.id]=ex[s.id]||[];e.push(fmtKg(s.kg)+'×'+s.reps+(s.pse?'@'+s.pse:''))}});return{d:l.date,sessao:SESS[l.sess].name,min:Math.round((l.end-l.start)/6e4),work_sets:Object.fromEntries(Object.entries(ex).map(([k,v])=>[EX[k]?EX[k].n:k,v.join(' ')]))}});
- const card=Object.values(S.cardio).filter(c=>ks.includes(c.date)).map(c=>({d:c.date,tipo:ACT[c.mod].n,min:c.min,km:c.km||undefined,fc:c.fc||undefined,pse:c.pse||undefined,obs:c.notes||undefined}));
+ const card=Object.values(S.cardio).filter(c=>ks.includes(c.date)).map(c=>({d:c.date,tipo:ACT[c.mod].n,min:c.min,km:c.km||undefined,fc:c.fc||undefined,pse:c.pse||undefined,obs:c.notes||undefined,wod:c.wod||undefined}));
  const diet=lastDays(7).map(k=>{const kc=typeof dayKcal==='function'?dayKcal(k):null;return{d:k,refeicoes:dietDone(k)+'/4',agua_l:((S.days[k]||{}).water||0)/1000,kcal:kc&&kc.reg?kc.kcal:undefined,kcal_plano:kc?kc.alvo:undefined,fora_do_plano:typeof foodsOn==='function'?foodsOn(k).filter(f=>f.r.fora_do_plano).map(f=>(f.r.titulo||f.desc)+' '+f.r.kcal+' kcal'):undefined}});
  const notas=ks.map(k=>({d:k,n:((S.days[k]||{}).notes||[]).map(n=>n.txt)})).filter(x=>x.n.length);
  const ev=Object.values(S.events||{}).filter(e=>(e.end||e.date)>=dk()).map(e=>({nome:e.name,de:e.date,ate:e.end,descricao:e.desc,objetivo:e.obj}));

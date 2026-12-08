@@ -153,7 +153,7 @@ Tópicos curtos com "- ".`,{tier:'default',onText:streamInto('#diaai')});
   day(k).dia_ai=t;touch('days/'+k)}catch(e){o.innerHTML=`<p class="mut">${aiErr(e)}</p>`}}
 function dayDetail(k){const D=S.days[k]||{};return{checkin:D.ci||null,prontidao:readiness(k),carga_sRPE:dayUnits(k),
  forca:Object.values(S.logs).filter(l=>l.date===k).map(l=>({sessao:SESS[l.sess].name,min:Math.round((l.end-l.start)/6e4),series:l.sets.map(s=>(EX[s.id]?EX[s.id].n:s.id)+' '+fmtKg(s.kg)+'×'+s.reps+(s.pse?'@'+s.pse:''))})),
- cardio:Object.values(S.cardio).filter(c=>c.date===k).map(c=>({tipo:ACT[c.mod].n,min:c.min,km:c.km||undefined,fc:c.fc||undefined,pse:c.pse||undefined,obs:c.notes||undefined})),
+ cardio:Object.values(S.cardio).filter(c=>c.date===k).map(c=>({tipo:ACT[c.mod].n,min:c.min,km:c.km||undefined,fc:c.fc||undefined,pse:c.pse||undefined,obs:c.notes||undefined,wod:c.wod||undefined})),
  comida:dayKcal(k),pratos:foodsOn(k).map(f=>({refeicao:MEAL_N[f.meal??5],prato:f.r.titulo||f.desc,kcal:f.r.kcal,fora_do_plano:f.r.fora_do_plano})),agua_l:(D.water||0)/1000,saude_apple:D.health||null,anotacoes:(D.notes||[]).map(n=>n.txt)}}
 
 /* ===== Diário: anote qualquer coisa, a IA organiza ===== */
