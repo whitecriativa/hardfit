@@ -1,6 +1,6 @@
 /* ===== Performance: metas, análise automática (sem internet) e análise do coach (IA) ===== */
 const GROUPS={peito:'Peito',quad:'Coxa (frente)',gluteo:'Glúteo',posterior:'Posterior de coxa',dorsal:'Costas',ombro:'Ombros',biceps:'Bíceps',triceps:'Tríceps',panturrilha:'Panturrilha',abdomen:'Abdômen'};
-const GOAL_DEF={etapas:[{kg:98,data:'2026-12-31'},{kg:95,data:null}],gordura_meta:null,prioridades:['peito','quad','gluteo'],forca_sem:4,crossfit_sem:2};
+const GOAL_DEF={etapas:[{kg:105,data:'2027-01-04'},{kg:100,data:'2027-02-28'},{kg:98,data:'2027-03-31'},{kg:95,data:null}],gordura_meta:null,prioridades:['peito','quad','gluteo'],forca_sem:3,crossfit_sem:2};
 function goals(){const g=Object.assign({},GOAL_DEF,S.cfg.goals||{});if((!g.etapas||!g.etapas.length)&&g.peso_meta)g.etapas=[{kg:g.peso_meta,data:g.data_meta}];g.etapas=(g.etapas||[]).filter(e=>e&&e.kg);
  const st=curStage(g.etapas);g.peso_meta=st?st.kg:null;g.data_meta=st?st.data:null;g.etapa=st?st.i:null;return g}
 function weights(){return Object.values(S.body).filter(b=>b.peso).sort(by('date'))}
