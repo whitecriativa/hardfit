@@ -65,7 +65,7 @@ function suggestion(id){
   if(minR<6)return{kg:Math.max(0,top-st),t:`Baixar para ${fmtKg(Math.max(0,top-st))} kg`,why:`Na última vez caiu para ${minR} reps. Volte para a faixa de 6 a 10.`,c:'var(--red)'};
   return{kg:top,t:`Manter ${fmtKg(top)} kg e buscar +1 rep`,why:`Último: ${w.map(s=>fmtKg(s.kg)+'×'+s.reps).join(', ')}.`,c:'var(--yel)'}}
  const s=SEED[id];return s?{kg:s[0],t:'Comece pela referência do coach',why:`Última carga registrada no app antigo: ${fmtKg(s[0])} kg × ${s[1]}.`,c:'var(--steel)'}:null}
-function weekSummary(){const w=weekDays();const tre=Object.values(S.logs).filter(l=>w.includes(l.date)).length+Object.values(S.cardio).filter(c=>w.includes(c.date)&&c.mod==='crossfit').length;const cmin=Object.values(S.cardio).filter(c=>w.includes(c.date)&&c.mod!=='crossfit').reduce((a,c)=>a+num(c.min),0);const diet=w.filter(k=>dietDone(k)>=3).length;const act=activeSet();return{w,tre,cmin,diet,ativos:w.filter(k=>act.has(k)).length}}
+function weekSummary(){const w=weekDays();const tre=Object.values(S.logs).filter(l=>w.includes(l.date)).length+Object.values(S.cardio).filter(c=>w.includes(c.date)&&(c.mod==='crossfit'||c.mod==='indoor')).length;const cmin=Object.values(S.cardio).filter(c=>w.includes(c.date)&&c.mod!=='crossfit'&&c.mod!=='indoor').reduce((a,c)=>a+num(c.min),0);const diet=w.filter(k=>dietDone(k)>=3).length;const act=activeSet();return{w,tre,cmin,diet,ativos:w.filter(k=>act.has(k)).length}}
 
 /* ===== Navegação ===== */
 let TAB='hoje',STACK=[];

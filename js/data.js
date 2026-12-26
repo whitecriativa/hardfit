@@ -48,6 +48,7 @@ const PROGRAM={name:'Bloco Dezembro · Full body A/B/C',start:'2026-12-14',end:'
 const ACT={
  A:{n:'Treino A',k:'forca'},B:{n:'Treino B',k:'forca'},C:{n:'Treino C',k:'forca'},D:{n:'Treino D',k:'forca'},
  crossfit:{n:'CrossFit',k:'wod',min:60,alvo:'WOD da box',hk:'Treino cruzado'},
+ indoor:{n:'Treino indoor',k:'wod',min:30,alvo:'HIIT ou circuito em casa'},
  z2:{n:'Cardio Z2',k:'cardio',min:45,alvo:'45 min com FC entre 115 e 130 bpm',hk:'Cardio misto'},
  corrida:{n:'Corrida',k:'cardio',min:35,alvo:'Ritmo de conversa, FC até 135 bpm',hk:'Corrida ao ar livre'},
  bike:{n:'Bike',k:'cardio',min:50,alvo:'Contínuo, FC entre 115 e 130 bpm',hk:'Ciclismo'},
