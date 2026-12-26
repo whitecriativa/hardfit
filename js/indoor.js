@@ -42,6 +42,11 @@ const INDOOR={
    {n:'Rosca direta lenta',reps:'15 a 20',d:'Em pé, cotovelos colados ao corpo, suba os halteres em 2 s e desça em 3 s.'},
    {n:'Prancha',reps:'40 segundos',d:'Antebraços no chão, corpo reto, abdômen e glúteo contraídos, sem deixar o quadril cair.'}]}};
 
+/* animação de execução e vídeo de cada exercício (mesmo padrão dos treinos da academia) */
+const INDOOR_MV={h1:['polichinelo','joelho_alto','agach_livre','escalador',null,'burpee',null,'prancha_alta','afundo','bicicleta'],h2:['agach_dev','remada_curv','flexao','afundo','swing','burpee','prancha_alta','ponte'],cc:['flexao','bulgaro','remada_curv','ponte','desenv_pe',null,'rosca_pe','prancha']};
+Object.entries(INDOOR_MV).forEach(([k,L])=>L.forEach((m,i)=>{if(INDOOR[k].ex[i])INDOOR[k].ex[i].mv=m}));
+const ytLink=(n,small)=>`<a class="tag" style="text-decoration:none;padding:${small?'5px 9px':'7px 11px'};display:inline-flex;gap:6px;align-items:center" href="https://www.youtube.com/results?search_query=${encodeURIComponent(n+' exercício execução correta')}" target="_blank" rel="noopener">${I.play} Ver execução</a>`;
+
 /* bloco na aba Treino */
 function indoorBlock(){return`<div class="sec"><h3>Treino indoor</h3><span class="small mut">em casa ou viajando</span></div>
  <div class="rows">${Object.entries(INDOOR).map(([k,t])=>{const last=Object.values(S.cardio).filter(c=>c.indoor===k).sort(by('date')).pop();return`<button class="row" onclick="push('indoor','${k}')"><span class="sw" style="background:${t.tipo==='tempo'?'var(--yel)':'var(--grn)'}"></span><div class="grow"><div class="t">${t.n}</div><div class="d">${t.tipo==='tempo'?`${t.ex.length} exercícios · ${t.work}s/${t.rest}s · ${t.rounds} voltas · ~${t.min} min`:`${t.ex.length} exercícios · ${t.rounds} voltas · ~${t.min} min`}${last?' · último '+fmtD(last.date):''}</div></div><span class="chev"></span></button>`}).join('')}</div>`}
@@ -57,7 +62,7 @@ V.indoor=k=>{const t=INDOOR[k];if(!t)return hdr('Treino indoor');const run=IND&&
  <button class="txtbtn" style="margin-top:10px" onclick="indDone('${k}',null)">Já fiz, só registrar</button></div>`}
  <div class="sec"><h3>Aquecimento</h3></div><div class="panel small">${t.aq}</div>
  <div class="sec"><h3>Exercícios</h3><span class="small mut">${t.tipo==='tempo'?`${t.work} s de exercício, ${t.rest} s de pausa`:`${t.rounds} voltas, ${t.roundRest} s entre voltas`}</span></div>
- <div class="rows">${t.ex.map((e,i)=>`<div class="row" style="align-items:flex-start"><span class="n" style="width:26px;flex:none;font-weight:800;color:var(--steel2)">${i+1}</span><div class="grow"><div class="t">${e.n}${e.reps?` <span class="mut small">· ${e.reps}</span>`:''}</div><div class="d" style="white-space:normal">${e.d}</div>${e.sem?`<div class="d" style="white-space:normal;color:var(--yel)">${t.tipo==='tempo'?'Sem impacto (joelho):':'Ajuste:'} ${e.sem}</div>`:''}</div></div>`).join('')}</div>
+ <div class="rows">${t.ex.map((e,i)=>`<div class="row" style="align-items:flex-start;gap:12px">${e.mv&&MOVES[e.mv]?`<svg class="mv" data-mv="${e.mv}" viewBox="0 0 200 150" style="width:84px;flex:none;background:#1e2125;border-radius:10px">${moveFrame(e.mv,0)}</svg>`:`<span class="n" style="width:84px;flex:none;text-align:center;font-weight:800;font-size:22px;color:var(--steel2);padding-top:14px">${i+1}</span>`}<div class="grow"><div class="t">${i+1}. ${e.n}${e.reps?` <span class="mut small">· ${e.reps}</span>`:''}</div><div class="d" style="white-space:normal">${e.d}</div>${e.sem?`<div class="d" style="white-space:normal;color:var(--yel)">${t.tipo==='tempo'?'Sem impacto (joelho):':'Ajuste:'} ${e.sem}</div>`:''}<div style="margin-top:8px">${ytLink(e.n,1)}</div></div></div>`).join('')}</div>
  <div class="sec"><h3>Final</h3></div><div class="panel small">${t.calma}</div>`};
 function indRunner(){const t=INDOOR[IND.k];const e=t.ex[IND.i];const nx=t.ex[IND.i+1]||(IND.r<t.rounds?t.ex[0]:null);
  const lab=IND.ph==='work'?(t.tipo==='tempo'?'Exercício':'Faça agora'):IND.ph==='rest'?'Pausa · prepare':'Descanso entre voltas';
@@ -65,9 +70,10 @@ function indRunner(){const t=INDOOR[IND.k];const e=t.ex[IND.i];const nx=t.ex[IND
  <div class="small mut">Volta ${IND.r} de ${t.rounds} · exercício ${IND.i+1} de ${t.ex.length}</div>
  <div class="small" style="margin-top:10px;font-weight:700;color:${IND.ph==='work'?'var(--grn)':'var(--yel)'}">${lab}</div>
  <div style="font-size:24px;font-weight:850;margin:6px 0">${IND.ph==='work'?e.n:nx?'Próximo: '+nx.n:'Último!'}</div>
+ ${(()=>{const x=IND.ph==='work'?e:nx;return x&&x.mv&&MOVES[x.mv]?`<div style="max-width:260px;margin:8px auto">${moveSVG(x.mv,'hero')}</div>`:''})()}
  ${IND.ph==='work'&&e.reps?`<div class="small mut">${e.reps}</div>`:''}
  ${IND.ph!=='work'||t.tipo==='tempo'?`<div id="indclk" class="n" style="font-size:64px;font-weight:850;line-height:1;margin:10px 0">${IND.left}</div>`:''}
- ${IND.ph==='work'?`<p class="small" style="margin:8px 0 0">${e.d}</p>`:''}
+ ${IND.ph==='work'?`<p class="small" style="margin:8px 0 0">${e.d}</p><div style="margin-top:8px">${ytLink(e.n,1)}</div>`:''}
  <div class="flex" style="gap:8px;justify-content:center;margin-top:14px">${IND.ph==='work'&&t.tipo==='reps'?`<button class="btn" onclick="indNext()">Feito</button>`:`<button class="btn ghost sm" onclick="indPause()">${IND.pause?'Continuar':'Pausar'}</button><button class="btn ghost sm" onclick="indNext()">Pular</button>`}</div>
  <button class="txtbtn" style="margin-top:12px;color:var(--red)" onclick="ask('Encerrar o treino agora?',()=>indFinish(),'Encerrar')">Encerrar e registrar</button></div>`}
 function indBeep(f=880,ms=180){try{const a=window._ac||(window._ac=new (window.AudioContext||window.webkitAudioContext)());const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();setTimeout(()=>o.stop(),ms)}catch(e){}try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
