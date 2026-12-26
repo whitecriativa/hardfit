@@ -53,42 +53,126 @@ function indoorBlock(){return`<div class="sec"><h3>Treino indoor</h3><span class
 const _treinarBase=V.treinar;
 V.treinar=()=>{const h=_treinarBase();const i=h.indexOf('<div class="sec"><h3>Análise</h3>');return i<0?h+indoorBlock():h.slice(0,i)+indoorBlock()+h.slice(i)};
 
-/* tela do treino com descrição e cronômetro guiado */
-let IND=null,INDT=null;
-V.indoor=k=>{const t=INDOOR[k];if(!t)return hdr('Treino indoor');const run=IND&&IND.k===k;
+/* músculos de cada exercício (primários, secundários) para o mapa do corpo */
+const INDOOR_MU={
+ h1:[[['ombro','panturrilha'],['quad','gluteo']],[['quad','abdomen'],['panturrilha']],[['quad','gluteo'],['panturrilha','posterior']],[['abdomen','ombro'],['quad','peito']],[['gluteo','quad'],['panturrilha']],[['peito','quad'],['ombro','abdomen','triceps']],[['ombro','quad'],['abdomen']],[['abdomen','ombro'],['obliquo','triceps']],[['quad','gluteo'],['posterior','panturrilha']],[['abdomen','obliquo'],[]]],
+ h2:[[['quad','ombro'],['gluteo','triceps']],[['dorsal','ombro_post'],['biceps','lombar']],[['peito','triceps'],['ombro','abdomen']],[['quad','gluteo'],['posterior']],[['gluteo','posterior'],['lombar','ombro']],[['peito','quad'],['ombro','abdomen']],[['abdomen','dorsal'],['ombro','obliquo']],[['gluteo'],['posterior','lombar']]],
+ cc:[[['peito','triceps'],['ombro','abdomen']],[['quad','gluteo'],['posterior']],[['dorsal'],['biceps','ombro_post']],[['gluteo'],['posterior']],[['ombro'],['triceps','trapezio']],[['triceps'],['peito','ombro']],[['biceps'],['antebraco']],[['abdomen'],['obliquo','ombro']]]};
+Object.entries(INDOOR_MU).forEach(([k,L])=>L.forEach((m,i)=>{if(INDOOR[k].ex[i])INDOOR[k].ex[i].mu=m}));
+INDOOR.cc.exRest=15;
+INDOOR.cc.ex.forEach(e=>{const m=String(e.reps||'').match(/(\d+)\s*segundos/);if(m)e.sec=+m[1]});
+function musMini(mu){if(!mu)return'';const[m,sc]=mu;const f=id=>{const b=baseOf(id);return m.includes(b)?'var(--red)':sc.includes(b)?'#4d6f9e':null};
+ return`<div class="mus"><div class="bodymap">${bodySVG('front',f)}${bodySVG('back',f)}</div><ul>${m.map(x=>`<li><span class="sw" style="background:var(--red);width:8px;height:8px;margin-right:8px"></span>${REG_N[x]}</li>`).join('')}${sc.map(x=>`<li class="mut"><span class="sw" style="background:#4d6f9e;width:8px;height:8px;margin-right:8px"></span>${REG_N[x]}</li>`).join('')}</ul></div>`}
+const indTimed=(t,e)=>t.tipo==='tempo'||!!e.sec;
+const indPeso=e=>/halter|mochila/i.test(e.n);
+const indSec=(t,e)=>e.sec||IND.fmt.work;
+
+/* formato inteligente: prontidão do dia, último treino igual e HIIT recente */
+function indSuggest(k){const t=INDOOR[k],T=t.tipo==='tempo';const base={work:t.work||0,rest:t.rest||0,rounds:t.rounds};const r=readiness(dk());
+ const mine=Object.values(S.cardio).filter(c=>c.indoor===k).sort(by('t'));const last=mine[mine.length-1];
+ const hiit=Object.values(S.cardio).filter(c=>(c.indoor==='h1'||c.indoor==='h2'||c.mod==='crossfit')&&daysBetween(c.date,dk())<=1&&c.date<=dk());
+ if(r&&r.score<55)return{...base,...(T?{work:30,rest:30}:{}),rounds:Math.max(1,t.rounds-1),why:`Prontidão ${r.score} hoje: uma volta a menos${T?' e 30 s de esforço para 30 de pausa':''}. Treino leve ainda conta.`};
+ if(T&&hiit.length)return{...base,work:30,rest:30,why:`Você fez ${hiit[0].mod==='crossfit'?'CrossFit':'HIIT'} ${hiit[0].date===dk()?'hoje':'ontem'}: 30/30 para não acumular cansaço. Se puder, prefira o circuito de força.`};
+ if(last&&last.pse&&last.pse<=6)return T?{...base,work:45,rest:15,why:`Última vez foi esforço ${last.pse} de 10: hora de subir para 45 s de esforço e 15 de pausa.`}:{...base,rounds:t.rounds+1,why:`Última vez foi esforço ${last.pse} de 10: hoje faça uma volta a mais.`};
+ if(last&&last.pse>=9)return{...base,why:`Última vez foi esforço ${last.pse} de 10: repita o formato e tente fazer mais repetições.`};
+ return{...base,why:r?`Prontidão ${r.score} hoje: formato padrão.`:'Formato padrão. Com o check-in do dia, o app ajusta pela sua prontidão.'}}
+let IFMT={};
+function indFmt(k){return IFMT[k]||(IFMT[k]=indSuggest(k))}
+function indPrev(k,i){const L=Object.values(S.cardio).filter(c=>c.indoor===k&&c.sets&&c.sets.some(x=>x.i===i)).sort(by('t'));const l=L[L.length-1];return l?l.sets.filter(x=>x.i===i):null}
+
+/* tela de apresentação */
+let IND=lget('hf_ind'),INDT=null,IWL=null;const indSaveSt=()=>lset('hf_ind',IND);
+V.indoor=k=>{const t=INDOOR[k];if(!t)return hdr('Treino indoor');if(IND&&IND.k===k)return indSession();
+ const F=indFmt(k),T=t.tipo==='tempo';
  return`${hdr(t.n)}<p class="small" style="margin:-4px 0 12px">${t.obj}</p>
- ${run?indRunner():`<div class="panel"><div class="strip" style="border:0;background:none"><div><b>${t.ex.length}</b><span>exercícios</span></div><div><b>${t.rounds}</b><span>voltas</span></div><div><b>${t.tipo==='tempo'?t.work+'/'+t.rest:'reps'}</b><span>${t.tipo==='tempo'?'segundos':'por exercício'}</span></div><div><b>~${t.min}</b><span>min</span></div></div>
- <button class="btn" style="margin-top:12px" onclick="indStart('${k}')">Começar ${t.tipo==='tempo'?'com cronômetro':'o circuito'}</button>
- <button class="txtbtn" style="margin-top:10px" onclick="indDone('${k}',null)">Já fiz, só registrar</button></div>`}
+ <div class="panel"><h3>Formato de hoje</h3><div class="hint" style="margin-top:10px"><span class="sw" style="background:var(--blue)"></span><div class="small">${esc(F.why)}</div></div>
+  ${T?`<div class="small mut" style="margin-top:14px">Esforço / pausa (segundos)</div><div class="chips" style="margin-top:8px">${[[20,10],[30,30],[40,20],[45,15]].map(([w,r])=>`<button class="chip ${F.work===w&&F.rest===r?'on':''}" onclick="IFMT['${k}'].work=${w};IFMT['${k}'].rest=${r};render()">${w}/${r}${w===20?' Tabata':''}</button>`).join('')}</div>`:''}
+  <div class="between" style="margin-top:14px"><span class="small mut">Voltas</span><div class="ctl flex" style="gap:8px;align-items:center"><button class="chip" onclick="IFMT['${k}'].rounds=Math.max(1,IFMT['${k}'].rounds-1);render()">−</button><b class="n" style="min-width:22px;text-align:center">${F.rounds}</b><button class="chip" onclick="IFMT['${k}'].rounds=Math.min(6,IFMT['${k}'].rounds+1);render()">+</button></div></div>
+  <div class="strip" style="margin-top:14px;border:0;background:var(--s2);border-radius:12px"><div><b>${t.ex.length}</b><span>exercícios</span></div><div><b>${F.rounds}</b><span>voltas</span></div><div><b>~${indEst(k,F)}</b><span>min</span></div></div>
+  <button class="btn" style="margin-top:14px" onclick="indOpen('${k}')">${I.play} Abrir treino</button>
+  <button class="txtbtn" style="margin-top:10px" onclick="indDone('${k}',null)">Já fiz, só registrar</button></div>
  <div class="sec"><h3>Aquecimento</h3></div><div class="panel small">${t.aq}</div>
- <div class="sec"><h3>Exercícios</h3><span class="small mut">${t.tipo==='tempo'?`${t.work} s de exercício, ${t.rest} s de pausa`:`${t.rounds} voltas, ${t.roundRest} s entre voltas`}</span></div>
- <div class="rows">${t.ex.map((e,i)=>`<div class="row" style="align-items:flex-start;gap:12px">${e.mv&&MOVES[e.mv]?`<svg class="mv" data-mv="${e.mv}" viewBox="0 0 200 150" style="width:84px;flex:none;background:#1e2125;border-radius:10px">${moveFrame(e.mv,0)}</svg>`:`<span class="n" style="width:84px;flex:none;text-align:center;font-weight:800;font-size:22px;color:var(--steel2);padding-top:14px">${i+1}</span>`}<div class="grow"><div class="t">${i+1}. ${e.n}${e.reps?` <span class="mut small">· ${e.reps}</span>`:''}</div><div class="d" style="white-space:normal">${e.d}</div>${e.sem?`<div class="d" style="white-space:normal;color:var(--yel)">${t.tipo==='tempo'?'Sem impacto (joelho):':'Ajuste:'} ${e.sem}</div>`:''}<div style="margin-top:8px">${ytLink(e.n,1)}</div></div></div>`).join('')}</div>
+ <div class="sec"><h3>Exercícios</h3></div>
+ <div class="rows">${t.ex.map((e,i)=>`<div class="row" style="align-items:flex-start;gap:12px">${e.mv&&MOVES[e.mv]?`<svg class="mv" data-mv="${e.mv}" viewBox="0 0 200 150" style="width:84px;flex:none;background:#1e2125;border-radius:10px">${moveFrame(e.mv,0)}</svg>`:`<span class="n" style="width:84px;flex:none;text-align:center;font-weight:800;font-size:22px;color:var(--steel2);padding-top:14px">${i+1}</span>`}<div class="grow"><div class="t">${i+1}. ${e.n}${e.reps?` <span class="mut small">· ${e.reps}</span>`:''}</div><div class="d" style="white-space:normal">${e.d}</div>${e.sem?`<div class="d" style="white-space:normal;color:var(--yel)">${T?'Sem impacto (joelho):':'Ajuste:'} ${e.sem}</div>`:''}<div style="margin-top:8px">${ytLink(e.n,1)}</div></div></div>`).join('')}</div>
  <div class="sec"><h3>Final</h3></div><div class="panel small">${t.calma}</div>`};
-function indRunner(){const t=INDOOR[IND.k];const e=t.ex[IND.i];const nx=t.ex[IND.i+1]||(IND.r<t.rounds?t.ex[0]:null);
- const lab=IND.ph==='work'?(t.tipo==='tempo'?'Exercício':'Faça agora'):IND.ph==='rest'?'Pausa · prepare':'Descanso entre voltas';
- return`<div class="panel" style="border-color:${IND.ph==='work'?'var(--grn)':'var(--yel)'};text-align:center">
- <div class="small mut">Volta ${IND.r} de ${t.rounds} · exercício ${IND.i+1} de ${t.ex.length}</div>
- <div class="small" style="margin-top:10px;font-weight:700;color:${IND.ph==='work'?'var(--grn)':'var(--yel)'}">${lab}</div>
- <div style="font-size:24px;font-weight:850;margin:6px 0">${IND.ph==='work'?e.n:nx?'Próximo: '+nx.n:'Último!'}</div>
- ${(()=>{const x=IND.ph==='work'?e:nx;return x&&x.mv&&MOVES[x.mv]?`<div style="max-width:260px;margin:8px auto">${moveSVG(x.mv,'hero')}</div>`:''})()}
- ${IND.ph==='work'&&e.reps?`<div class="small mut">${e.reps}</div>`:''}
- ${IND.ph!=='work'||t.tipo==='tempo'?`<div id="indclk" class="n" style="font-size:64px;font-weight:850;line-height:1;margin:10px 0">${IND.left}</div>`:''}
- ${IND.ph==='work'?`<p class="small" style="margin:8px 0 0">${e.d}</p><div style="margin-top:8px">${ytLink(e.n,1)}</div>`:''}
- <div class="flex" style="gap:8px;justify-content:center;margin-top:14px">${IND.ph==='work'&&t.tipo==='reps'?`<button class="btn" onclick="indNext()">Feito</button>`:`<button class="btn ghost sm" onclick="indPause()">${IND.pause?'Continuar':'Pausar'}</button><button class="btn ghost sm" onclick="indNext()">Pular</button>`}</div>
- <button class="txtbtn" style="margin-top:12px;color:var(--red)" onclick="ask('Encerrar o treino agora?',()=>indFinish(),'Encerrar')">Encerrar e registrar</button></div>`}
+function indEst(k,F){const t=INDOOR[k],n=t.ex.length;const per=t.tipo==='tempo'?(F.work+F.rest)*n:n*(45+(t.exRest||15));return Math.round((per*F.rounds+(F.rounds-1)*t.roundRest)/60)+10}
+function indOpen(k){if(IND&&IND.k!==k&&IND.start&&Object.keys(IND.done).length){ask(`Você tem o ${INDOOR[IND.k].curto} em andamento. Descartar e abrir este?`,()=>{IND=null;indOpen(k)},'Descartar');return}
+ IND={k,date:dk(),start:null,done:{},cur:0,ph:'idle',end:0,fmt:{...indFmt(k)},auto:INDOOR[k].tipo==='tempo'};indSaveSt();render();scrollTo(0,0)}
+
+/* sessão: mesma tela do treino da academia */
+function indNextIdx(){const t=INDOOR[IND.k],N=t.ex.length,R=IND.fmt.rounds;const c=j=>(IND.done[j]||[]).length;const mn=Math.min(...t.ex.map((_,j)=>c(j)));if(mn>=R)return null;
+ for(let s=1;s<=N;s++){const j=(IND.cur+s)%N;if(c(j)===mn)return j}return null}
+function indSession(){const k=IND.k,t=INDOOR[k],N=t.ex.length,R=IND.fmt.rounds,i=IND.cur,e=t.ex[i],done=IND.done[i]||[],r=done.length,fin=r>=R,tm=indTimed(t,e);
+ const all=t.ex.every((_,j)=>(IND.done[j]||[]).length>=R);const prev=indPrev(k,i);const pr=prev&&prev.filter(x=>x.reps).map(x=>x.reps);
+ const best=pr&&pr.length?Math.max(...pr):null;const resting=IND.ph==='rest',working=IND.ph==='work';
+ after.push(()=>{indEnsure();const n=$('.exnav .on');n&&n.scrollIntoView({inline:'center',block:'nearest'})});
+ const lastSet=IND.last&&(IND.done[IND.last.i]||[])[IND.last.j];
+ return`${hdr(t.curto||t.n,`<span class="clock ${IND.start?'run':''}" id="iclock">${IND.start?mmss((Date.now()-IND.start)/1000):'0:00'}</span>`)}
+ <div class="flex" style="margin:-8px 0 12px;gap:8px"><span class="small mut">Data do treino</span><input type="date" value="${IND.date}" max="${dk()}" style="width:auto;padding:7px 10px;font-size:14px" onchange="IND.date=this.value||dk();indSaveSt()"></div>
+ <div class="exnav">${t.ex.map((x,j)=>{const d=(IND.done[j]||[]).length;return`<button class="${j===i?'on':''} ${d>=R&&j!==i?'ok':''}" onclick="indJump(${j})">${j+1}</button>`}).join('')}</div>
+ ${resting?`<div class="panel" style="border-color:var(--yel);text-align:center"><div class="small" style="font-weight:700;color:var(--yel)">${IND.restLab||'Descanso'} · prepare: ${esc(e.n)}</div>
+  <div id="indclk" class="n" style="font-size:56px;font-weight:850;line-height:1;margin:8px 0">${mmss(Math.ceil((IND.end-Date.now())/1000))}</div><div class="bar"><i id="indbar" style="width:0%;background:var(--yel)"></i></div>
+  <div class="flex" style="gap:8px;justify-content:center;margin-top:12px"><button class="chip" onclick="IND.end-=10000;indSaveSt()">−10</button><button class="chip" onclick="IND.end+=10000;indSaveSt()">+10</button><button class="chip" onclick="IND.end=Date.now()">Pular</button></div>
+  ${lastSet&&t.tipo==='tempo'?`<div class="small mut" style="margin-top:12px">Quantas repetições em ${esc(t.ex[IND.last.i].n)}? (opcional)</div><div class="flex" style="gap:10px;justify-content:center;align-items:center;margin-top:6px"><button class="chip" onclick="indLastReps(-1)">−</button><b id="lastreps" class="n" style="font-size:22px;min-width:40px">${lastSet.reps||'–'}</b><button class="chip" onclick="indLastReps(1)">+</button></div>`:''}</div>`:''}
+ <div class="panel">
+  ${e.mv&&MOVES[e.mv]?moveSVG(e.mv,'hero'):`<div class="mv hero" style="display:grid;place-items:center;color:var(--steel2);font-size:48px;font-weight:900">${i+1}</div>`}
+  <div class="exhero" style="margin-top:12px"><div><div class="small mut">Exercício ${i+1} de ${N} · volta ${Math.min(r+1,R)} de ${R}</div><h2 style="margin-top:4px">${e.n}</h2></div>${musMini(e.mu)}</div>
+  <div class="flex" style="gap:8px;margin-top:12px;flex-wrap:wrap">${ytLink(e.n)}${e.sem?`<button class="tag" style="padding:7px 11px" onclick="IND.semi=!IND.semi;indSaveSt();render()">${IND.semi?'Versão normal':t.tipo==='tempo'?'Versão sem impacto':'Versão mais fácil'}</button>`:''}</div>
+  <p class="small" style="margin:12px 0 0">${IND.semi&&e.sem?'<b style="color:var(--yel)">Sem impacto:</b> '+e.sem:e.d}</p>
+  ${pr&&pr.length?`<div class="hint"><span class="sw" style="background:var(--grn)"></span><div><b>Última vez: ${pr.join(', ')} reps</b><div class="mut small">Meta de hoje: ${best+1} ou mais em pelo menos uma volta.</div></div></div>`:tm?'':`<div class="hint"><span class="sw" style="background:var(--blue)"></span><div><b>Meta: ${e.reps||'12 a 15'} reps</b><div class="mut small">Primeira vez: pare 2 repetições antes da falha.</div></div></div>`}
+  <table class="settbl">${[...Array(R)].map((_,j)=>{const d=done[j];return`<tr class="${j===r?'cur':''} ${d?'done':''}"><td><span class="pl" style="background:${tm?'var(--yel)':'var(--grn)'}"></span>Volta ${j+1}</td><td>${d?`<b style="color:var(--chalk)">${d.reps?(d.kg?fmtKg(d.kg)+' kg × ':'')+d.reps+' reps':d.sec?d.sec+' s ✓':'✓'}</b>`:tm?indSec(t,e)+' s':(e.reps||'12 a 15')+' reps'}</td><td>${j<R-1||i<N-1?(i===N-1?t.roundRest+'s':(t.tipo==='tempo'?IND.fmt.rest:t.exRest||15)+'s'):''}</td></tr>`}).join('')}</table>
+  ${fin?`<div class="hint"><span class="sw" style="background:var(--grn)"></span><div><b>Exercício concluído</b><div class="mut small">${done.map(d=>d.reps?d.reps+' reps':d.sec+' s').join(', ')}</div></div></div><button class="txtbtn" onclick="indUndo(${i})">Desfazer última volta</button>`:
+  tm?`<div style="text-align:center;margin-top:16px"><div class="small" style="font-weight:700;color:${working?'var(--grn)':'var(--steel)'}">${working?(IND.pl!=null?'Pausado':'Vai! Mantenha o ritmo'):'Pronto quando você estiver'}</div>
+   <div id="${working?'indclk':'idle'}" class="n" style="font-size:72px;font-weight:850;line-height:1;margin:8px 0">${working?mmss(Math.ceil((IND.pl!=null?IND.pl:IND.end-Date.now())/1000)):mmss(indSec(t,e))}</div>
+   ${working?`<div class="bar"><i id="indbar" style="width:0%;background:var(--grn)"></i></div><div class="g2" style="margin-top:12px"><button class="btn ghost" onclick="indPause()">${IND.pl!=null?'Continuar':'Pausar'}</button><button class="btn ghost" onclick="indComplete()">Terminar volta</button></div>`:
+   `<button class="btn ${resting?'ghost':'blue'}" onclick="indGo()">${I.play} ${resting?'Começar já':'Iniciar '+indSec(t,e)+' s'}</button>`}</div>
+   ${t.tipo==='tempo'?`<label class="flex small mut" style="gap:8px;margin-top:14px;align-items:center"><input type="checkbox" ${IND.auto?'checked':''} onchange="IND.auto=this.checked;indSaveSt()" style="width:auto"> Encadear sozinho: depois da pausa, o próximo começa automaticamente</label>`:''}`:
+  `<div class="between" style="margin-top:16px"><h3><span class="pl" style="background:var(--grn)"></span>Volta ${r+1} de ${R}</h3><span class="small mut">depois, descanso ${i===N-1?t.roundRest:t.exRest||15}s</span></div>
+   <div class="entry">${indPeso(e)?`<div class="num"><label>Carga (kg)</label><div class="ctl"><button onclick="stepIn('ikg',-1)">−</button><input id="ikg" inputmode="decimal" value="${fmtKg((done[r-1]||{}).kg||(prev&&prev[0]&&prev[0].kg)||3)}"><button onclick="stepIn('ikg',1)">+</button></div></div>`:''}<div class="num"><label>Repetições</label><div class="ctl"><button onclick="stepIn('irp',-1)">−</button><input id="irp" inputmode="numeric" value="${(done[r-1]||{}).reps||(prev&&prev[r]&&prev[r].reps)||parseInt(e.reps)||12}"><button onclick="stepIn('irp',1)">+</button></div></div></div>
+   <button class="btn ${IND.start?'':'ghost'}" style="margin-top:14px" onclick="indComplete()">Confirmar volta ${r+1} de ${R}</button>`}
+  ${r&&!fin?`<button class="txtbtn" style="margin-top:6px" onclick="indUndo(${i})">Desfazer última volta</button>`:''}
+ </div>
+ ${all?`<div class="panel" style="border-color:var(--grn);text-align:center"><b>Todas as voltas feitas!</b><p class="small mut" style="margin:6px 0 10px">${t.calma}</p><button class="btn" onclick="indFinish()">Finalizar e registrar</button></div>`:''}
+ <div class="g2" style="margin-top:4px"><button class="btn ghost" onclick="indJump(${i-1})" ${i?'':'disabled'}>Anterior</button><button class="btn ghost" onclick="indJump(${i+1})" ${i<N-1?'':'disabled'}>Próximo</button></div>
+ ${IND.start?`<div class="g2" style="margin-top:10px"><button class="btn ghost" onclick="ask('Descartar este treino? Nada será salvo.',()=>{indStop();IND=null;indSaveSt();render()},'Descartar')">Descartar</button><button class="btn" onclick="indFinish()">Finalizar treino</button></div>`:`<div style="height:70px"></div><div class="startbar"><button class="btn blue" onclick="indBegin();render()">${I.play} Iniciar treino</button></div>`}`}
+
+async function indBegin(){if(!IND.start){IND.start=Date.now();indSaveSt();toast('Treino iniciado');indBeep(1046)}try{if(!IWL||IWL.released)IWL=await navigator.wakeLock.request('screen')}catch(e){}}
+function indJump(j){const N=INDOOR[IND.k].ex.length;if(j<0||j>=N)return;IND.cur=j;if(IND.ph==='work'){IND.ph='idle';IND.pl=null}indSaveSt();render();scrollTo(0,0)}
+function indGo(){indBegin();const t=INDOOR[IND.k],e=t.ex[IND.cur];IND.ph='work';IND.pl=null;IND.end=Date.now()+indSec(t,e)*1000;IND.beepAt=null;indSaveSt();indBeep(1046);render();scrollTo(0,0)}
+function indPause(){if(IND.ph!=='work')return;if(IND.pl!=null){IND.end=Date.now()+IND.pl;IND.pl=null}else IND.pl=Math.max(0,IND.end-Date.now());indSaveSt();render()}
+function indComplete(){if(!IND.start){toast('Toque em Iniciar treino para começar a contar o tempo');return}
+ const t=INDOOR[IND.k],N=t.ex.length,i=IND.cur,e=t.ex[i],tm=indTimed(t,e);const D=IND.done[i]=IND.done[i]||[];
+ const set={r:D.length,t:Date.now()};
+ if(tm){const full=indSec(t,e);const left=IND.ph==='work'?Math.max(0,(IND.pl!=null?IND.pl:IND.end-Date.now())/1000):0;set.sec=Math.round(full-left);const pv=indPrev(IND.k,i);set.reps=pv&&pv[D.length]&&pv[D.length].reps||null}
+ else{set.reps=Math.round(num(($('#irp')||{}).value));if(!set.reps){toast('Informe as repetições');return}if(indPeso(e))set.kg=num(($('#ikg')||{}).value)}
+ D.push(set);IND.last={i,j:D.length-1};
+ const nx=indNextIdx();if(nx==null){IND.ph='idle';indSaveSt();indBeep(1318,300);render();scrollTo(0,0);return}
+ const wrap=nx<=i;const secs=wrap?t.roundRest:(t.tipo==='tempo'?IND.fmt.rest:t.exRest||15);
+ IND.cur=nx;IND.ph='rest';IND.restLab=wrap?'Fim da volta · descanso':'Pausa';IND.end=Date.now()+secs*1000;IND.restTot=secs;IND.beepAt=null;indSaveSt();indBeep(520);render();scrollTo(0,0)}
+function indLastReps(d){const L=IND.last;const s=L&&(IND.done[L.i]||[])[L.j];if(!s)return;s.reps=Math.max(0,(s.reps||(d>0?0:1))+d)||null;indSaveSt();const b=$('#lastreps');if(b)b.textContent=s.reps||'–'}
+function indUndo(i){const D=IND.done[i];if(D&&D.length){D.pop();IND.cur=i;IND.ph='idle';indSaveSt();render()}}
+function indEnsure(){if(!INDT)INDT=setInterval(indTick,250)}
+function indStop(){clearInterval(INDT);INDT=null;try{IWL&&IWL.release();IWL=null}catch(e){}}
+function indTick(){if(!IND){indStop();return}const c=$('#iclock');if(c&&IND.start)c.textContent=mmss((Date.now()-IND.start)/1000);
+ if((IND.ph!=='work'&&IND.ph!=='rest')||IND.pl!=null)return;const t=INDOOR[IND.k],e=t.ex[IND.cur];const left=(IND.end-Date.now())/1000;
+ const tot=IND.ph==='work'?indSec(t,e):(IND.restTot||10);const s=Math.ceil(left);
+ if(s<=3&&s>0&&IND.beepAt!==s){IND.beepAt=s;indBeep(660,90)}
+ const k=$('#indclk');if(k)k.textContent=mmss(Math.max(0,s));const b=$('#indbar');if(b)b.style.width=Math.min(100,Math.max(0,100-left/tot*100))+'%';
+ if(left<=0){if(IND.ph==='work')indComplete();else{IND.ph='idle';indSaveSt();if(IND.auto&&indTimed(t,e)&&STACK.length&&STACK[STACK.length-1][0]==='indoor')indGo();else{indBeep(1046);render()}}}}
 function indBeep(f=880,ms=180){try{const a=window._ac||(window._ac=new (window.AudioContext||window.webkitAudioContext)());const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();setTimeout(()=>o.stop(),ms)}catch(e){}try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
-async function indStart(k){const t=INDOOR[k];IND={k,r:1,i:0,ph:'work',left:t.work||0,t0:Date.now(),pause:false};try{IND.wl=await navigator.wakeLock.request('screen')}catch(e){}indBeep(1046);render();clearInterval(INDT);INDT=setInterval(indTick,1000)}
-function indTick(){if(!IND||IND.pause)return;const t=INDOOR[IND.k];if(IND.ph==='work'&&t.tipo==='reps')return;IND.left--;if(IND.left<=3&&IND.left>0)indBeep(660,90);
- if(IND.left<=0){indNext();return}const c=$('#indclk');if(c)c.textContent=IND.left;else if(TAB&&STACK.length&&STACK[STACK.length-1][0]==='indoor')render()}
-function indNext(){const t=INDOOR[IND.k];
- if(IND.ph==='work'){const last=IND.i>=t.ex.length-1;if(last&&IND.r>=t.rounds){indFinish();return}
-  if(last){IND.ph='round';IND.left=t.roundRest}else if(t.tipo==='tempo'){IND.ph='rest';IND.left=t.rest}else{IND.i++;IND.ph='work';indBeep(1046);render();return}}
- else{if(IND.ph==='round'){IND.r++;IND.i=0}else IND.i++;IND.ph='work';IND.left=t.work||0}
- indBeep(IND.ph==='work'?1046:520);render()}
-function indPause(){IND.pause=!IND.pause;render()}
-function indFinish(){clearInterval(INDT);const k=IND.k,min=Math.max(1,Math.round((Date.now()-IND.t0)/60000));try{IND.wl&&IND.wl.release()}catch(e){}IND=null;indBeep(1318,300);indDone(k,min)}
-function indDone(k,min){const t=INDOOR[k];openSheet(`<h2>Registrar ${t.curto}</h2><div class="g2" style="margin-top:14px"><div class="field"><label>Duração (min)</label><input id="ind_min" inputmode="numeric" value="${min||t.min}"></div><div class="field"><label>Data</label><input id="ind_d" type="date" value="${dk()}" max="${dk()}"></div></div>
- <div class="field"><label>Esforço (1 a 10)</label><div class="pse">${[...Array(10)].map((_,i)=>`<button onclick="PSE.ind=${i+1};document.querySelectorAll('#sheetc .pse button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${i+1}</button>`).join('')}</div></div>
+function indFinish(){const sets=[];Object.entries(IND.done).forEach(([i,L])=>L.forEach(x=>sets.push({i:+i,...x})));if(!sets.length){toast('Nenhuma volta registrada');return}
+ const k=IND.k,min=IND.start?Math.max(1,Math.round((Date.now()-IND.start)/60000)):INDOOR[k].min;IND.ph='idle';indSaveSt();indStop();indBeep(1318,300);indDone(k,min,sets)}
+
+/* registrar (com ou sem sessão) e resumo comparando com a última vez */
+let INDSETS=null;
+function indDone(k,min,sets){const t=INDOOR[k];INDSETS=sets||null;const date=IND&&IND.k===k?IND.date:dk();
+ let cmp='';if(sets){const tr=sets.reduce((a,x)=>a+(x.reps||0),0);const prev=Object.values(S.cardio).filter(c=>c.indoor===k&&c.sets).sort(by('t')).pop();const pr=prev?prev.sets.reduce((a,x)=>a+(x.reps||0),0):null;
+  const rounds=Math.min(...t.ex.map((_,j)=>sets.filter(x=>x.i===j).length));
+  cmp=`<div class="strip" style="margin:14px 0;grid-template-columns:repeat(3,1fr)"><div><b>${min}</b><span>minutos</span></div><div><b>${rounds}</b><span>voltas completas</span></div><div><b>${tr||'–'}</b><span>repetições</span></div></div>${pr&&tr?`<p class="small" style="margin:0 0 10px;color:${tr>=pr?'var(--grn)':'var(--yel)'}">${tr>=pr?`+${tr-pr} repetições em relação à última vez. Evolução!`:`${pr-tr} repetições a menos que a última vez. Normal em dia cansado: o importante foi fazer.`}</p>`:''}`}
+ openSheet(`<h2>Registrar ${t.curto}</h2>${cmp}<div class="g2" style="margin-top:14px"><div class="field"><label>Duração (min)</label><input id="ind_min" inputmode="numeric" value="${min||t.min}"></div><div class="field"><label>Data</label><input id="ind_d" type="date" value="${date}" max="${dk()}"></div></div>
+ <div class="field"><label>Esforço geral (1 a 10)</label><div class="pse">${[...Array(10)].map((_,i)=>`<button onclick="PSE.ind=${i+1};document.querySelectorAll('#sheetc .pse button').forEach(b=>b.classList.remove('on'));this.classList.add('on')">${i+1}</button>`).join('')}</div><div class="tiny mut" style="margin-top:6px">O próximo formato é ajustado por este número.</div></div>
  <div class="field"><label>Como foi (opcional)</label><input id="ind_n" placeholder="Ex.: fiz a versão sem impacto no agachamento"></div>
  <button class="btn" onclick="indSave('${k}')">Salvar treino</button>`);PSE.ind=null}
-function indSave(k){const t=INDOOR[k];const id=uid('C');const min=num($('#ind_min').value)||t.min;S.cardio[id]={id,t:Date.now(),date:$('#ind_d').value||dk(),mod:'indoor',indoor:k,min,km:0,fc:0,kcal:0,pse:PSE.ind||null,notes:t.n+($('#ind_n').value?'. '+$('#ind_n').value:'')};touch('cardio/'+id);closeSheet();toast('Treino indoor registrado');pop()}
+function indSave(k){const t=INDOOR[k];const id=uid('C');const min=num($('#ind_min').value)||t.min;
+ S.cardio[id]={id,t:Date.now(),date:$('#ind_d').value||dk(),mod:'indoor',indoor:k,min,km:0,fc:0,kcal:0,pse:PSE.ind||null,notes:t.n+($('#ind_n').value?'. '+$('#ind_n').value:''),...(INDSETS?{sets:INDSETS.map(x=>({i:x.i,n:t.ex[x.i].n,r:x.r,reps:x.reps||null,kg:x.kg||null,sec:x.sec||null})),fmt:IND&&IND.fmt||null}:{})};
+ touch('cardio/'+id);closeSheet();if(IND&&IND.k===k){IND=null;indSaveSt()}INDSETS=null;delete IFMT[k];toast('Treino indoor registrado');STACK=[];go('treinar')}
