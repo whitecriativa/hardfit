@@ -1,22 +1,6 @@
 /* ===== Treino indoor: estilo Hyrox / CrossFit funcional, em casa, sem equipamento (peso opcional) ===== */
 const MU=(m,s=[])=>[m,s];
 const INDOOR={
- hx:{n:'Hyrox em casa · corrida + estações',curto:'Hyrox em casa',tipo:'fortime',rounds:1,cap:40,roundRest:0,run:400,min:35,eq:'Sem equipamento · mochila opcional',
-  obj:'No estilo Hyrox: corre, faz uma estação, corre de novo. Conta o tempo total para você bater o seu recorde. Ritmo forte e constante, esforço 7 a 8 de 10. Conta como um dos 2 treinos intensos da semana.',
-  aq:'6 min: 3 min de trote leve, 10 agachamentos, 10 afundos, 5 burpees lentos e 20 s de prancha.',
-  calma:'5 min caminhando e alongamento de panturrilha, coxa, glúteo e peito.',
-  ex:[
-   {n:'Corrida',run:1,mv:'joelho_alto',mu:MU(['quad','panturrilha'],['gluteo','posterior']),d:'Corra num ritmo forte que dê para repetir em todas as corridas. Rua, quintal ou ida e volta no quarteirão.',sem:'Sem lugar para correr: 2 min de corrida estacionária com joelho alto. Joelho doendo: caminhada rápida.'},
-   {n:'Burpee com salto à frente',reps:'12',mv:'burpee',mu:MU(['peito','quad'],['ombro','gluteo','abdomen']),d:'Faça o burpee e, ao levantar, salte à frente com os dois pés juntos. Vire e repita voltando.',sem:'Burpee sem salto, um pé de cada vez para trás, e um passo largo à frente.'},
-   {n:'Corrida',run:1,mv:'joelho_alto',mu:MU(['quad','panturrilha'],['gluteo','posterior']),d:'Mesmo ritmo da primeira. Respire pelo nariz nos primeiros 100 m para não estourar.',sem:'2 min de corrida estacionária ou caminhada rápida.'},
-   {n:'Urso (bear crawl)',reps:'40 segundos',mv:'prancha_alta',mu:MU(['ombro','abdomen'],['quad','triceps']),d:'De quatro, joelhos a um palmo do chão, ande para frente e para trás movendo mão e pé opostos juntos. Costas retas.',sem:'Urso parado: segure a posição com os joelhos fora do chão.'},
-   {n:'Corrida',run:1,mv:'joelho_alto',mu:MU(['quad','panturrilha'],['gluteo','posterior']),d:'Mantenha o ritmo. Esta é a corrida que separa quem treinou de quem não treinou.',sem:'2 min de corrida estacionária ou caminhada rápida.'},
-   {n:'Remada invertida na mesa',reps:'12',mu:MU(['dorsal','biceps'],['ombro_post','abdomen']),d:'Deite embaixo de uma mesa firme, segure a borda e puxe o peito até a mesa com o corpo reto. Teste antes se a mesa aguenta.',sem:'Joelhos dobrados e pés no chão. Sem mesa: remada curvada com mochila pesada.',peso:1},
-   {n:'Corrida',run:1,mv:'joelho_alto',mu:MU(['quad','panturrilha'],['gluteo','posterior']),d:'Penúltima corrida. Braços soltos, passada curta.',sem:'2 min de corrida estacionária ou caminhada rápida.'},
-   {n:'Afundo andando',reps:'20 (10 por perna)',mv:'afundo',mu:MU(['quad','gluteo'],['posterior','abdomen']),d:'Passo largo à frente, desça até o joelho de trás quase tocar o chão e já dê o próximo passo. Tronco ereto.',sem:'Afundo parado, alternando, segurando numa cadeira.',peso:1},
-   {n:'Corrida',run:1,mv:'joelho_alto',mu:MU(['quad','panturrilha'],['gluteo','posterior']),d:'Última! Pode acelerar nos 100 m finais.',sem:'2 min de corrida estacionária ou caminhada rápida.'},
-   {n:'Agachamento com arremesso',reps:'25',mv:'agach_dev',mu:MU(['quad','ombro'],['gluteo','triceps','abdomen']),d:'É o wall ball sem bola: agache fundo e, ao subir, estenda os braços acima da cabeça como se arremessasse uma bola na parede.',sem:'Agachamento até uma cadeira e braços para cima.',peso:1}]},
-
  am:{n:'AMRAP 16 · peso corporal',curto:'AMRAP 16',tipo:'amrap',cap:16,rounds:99,roundRest:0,min:25,eq:'Sem equipamento',
   obj:'O máximo de voltas possível em 16 minutos. Não pare: diminua o ritmo, mas continue. Anote as voltas e tente fazer mais na próxima vez.',
   aq:'5 min: polichinelo, 10 agachamentos, 10 escaladores lentos e 5 flexões.',
@@ -38,7 +22,7 @@ const INDOOR={
    {n:'Burpee',reps:'8',mv:'burpee',mu:MU(['peito','quad'],['ombro','abdomen','triceps']),d:'Agache, mãos no chão, pés para trás até a prancha, volte e salte para cima.',sem:'Um pé de cada vez para trás e de volta, sem salto.'}]},
 
  h1:{n:'Intervalado 40/20 · cardio corpo inteiro',curto:'Intervalado 40/20',tipo:'tempo',work:40,rest:20,rounds:2,roundRest:60,min:30,eq:'Sem equipamento',
-  obj:'Condicionamento e glicose. Esforço 8 de 10: no fim dos 40 s você não consegue conversar. Junto com o Hyrox e o CrossFit, no máximo 3 treinos intensos por semana.',
+  obj:'Condicionamento e glicose. Esforço 8 de 10: no fim dos 40 s você não consegue conversar. Junto com o CrossFit, no máximo 3 treinos intensos por semana.',
   aq:'5 min: marcha no lugar, círculos com os braços, 10 agachamentos lentos e 10 rotações de quadril.',
   calma:'5 min: caminhada leve e alongamento de coxa, posterior, glúteo e peito.',
   ex:[
