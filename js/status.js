@@ -89,3 +89,7 @@ Inclua nas regiões, quando visíveis: cintura e abdômen, peito, ombros, braço
   if(!j||!j.veredito)throw{message:'A IA respondeu fora do formato. Tente de novo daqui a pouco.'};
   const id=uid('R');S.reports[id]={id,t:Date.now(),kind:'evo',a,b,j};touch('reports/'+id);EVST=null;render()}
  catch(e){EVST={st:'err',msg:e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Não deu certo. Tente de novo.')};render()}}
+
+/* versão visível em Ajustes, para conferir se o app atualizou */
+const APP_V='v35 · 26/12';
+{const A0=V.ajustes;V.ajustes=()=>A0()+`<p class="tiny mut" style="text-align:center;margin:18px 0 8px">HardFit ${APP_V}</p>`}
