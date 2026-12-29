@@ -300,3 +300,32 @@ Responda SOMENTE com este JSON curto, sem itens: {"titulo":"","kcal":0,"p":0,"c"
  if(!ok(r))throw err&&err.code?err:{message:'A IA não conseguiu ler o prato agora. Tente de novo, ou escreva o que comeu (ex.: "2 conchas de arroz, 1 bife médio, salada").'};
  ['kcal','p','c','g','f'].forEach(x=>r[x]=Math.round(+r[x]||0));(r.itens||[]).forEach(i=>['kcal','p','c','g','f'].forEach(x=>{if(i[x]!=null)i[x]=+i[x]||0}));return r};
 {const PS=prSend;prSend=async function(){await PS();const o=$('#prout');if(o&&o.textContent&&!o.querySelector('.spin')&&!o.querySelector('button'))o.insertAdjacentHTML('beforeend','<button class="btn ghost" style="margin-top:10px" onclick="prSend()">Tentar de novo</button>')}}
+
+/* ---------- v40: coach de conversa pessoal, com números dele ---------- */
+function medias7(){const ks=lastDays(8).slice(0,7);const reg=ks.filter(k=>dayKcal(k).reg);const avg=f=>reg.length?Math.round(reg.reduce((a,k)=>a+f(k),0)/reg.length):null;
+ const W=Object.values(S.body).filter(b=>b.peso).sort((a,b)=>a.date<b.date?-1:1);const w30=W.filter(b=>daysBetween(b.date,dk())<=30);
+ const tr=ks.reduce((a,k)=>a+trainsOn(k).length,0);const kg=kgNow();const mp=dayMacros(dk()).meta.p;
+ return{dias_com_registro_de_comida:reg.length+' de 7',kcal_media:avg(k=>dayKcal(k).kcal),proteina_media_g:avg(k=>dayMacros(k).p),fibras_media_g:avg(k=>dayMacros(k).f),agua_media_l:avg(k=>(S.days[k]||{}).water||0)/1000||null,treinos_7_dias:tr,
+  peso_atual:kg,peso_30_dias:w30.length>1?{de:w30[0].peso,para:w30[w30.length-1].peso,dias:daysBetween(w30[0].date,w30[w30.length-1].date)}:null,
+  meta_proteina_plano_g:mp,meta_proteina_g_por_kg:Math.round(mp/kg*100)/100}}
+{const C3=ctx;ctx=function(days=14){let o;try{o=JSON.parse(C3(days))}catch(e){return C3(days)}o.ultimos_7_dias=medias7();return JSON.stringify(o)}}
+aiChat=async function(text,onText){const hist=(S.chat.msgs||[]).slice(-12).map(m=>(m.r==='u'?'Atleta: ':'Coach: ')+m.t).join('\n');
+ return aiAsk(`Você é o coach pessoal deste atleta: treinador de força e CrossFit e nutricionista esportivo experiente, que acompanha ele todo dia pelo app. Os dados dele estão no JSON abaixo.
+Contexto (JSON): ${ctx(14)}
+
+Conversa até agora:
+${hist}
+Atleta: ${text}
+
+Como responder:
+- Ele digita rápido e com erros: entenda a intenção, não corrija.
+- Primeira frase: a resposta direta, com número ou decisão.
+- Depois, o porquê com os números DELE: peso, médias reais dos últimos 7 dias (ultimos_7_dias), treinos, exames, fase do GLP-1, metas. Mostre a diferença entre o que ele está fazendo e o que precisa (ex.: "sua média foi 118 g, faltam ~40 g por dia"). Proibido frase que serviria para qualquer pessoa.
+- Ação: 1 a 3 passos concretos, com alimentos e quantidades do plano do nutricionista dele.
+- O plano do nutricionista e a prescrição do médico são a base. Se a ciência sugerir algo diferente, diga e oriente a levar ao profissional; nunca mude dose de remédio.
+- Se faltar um dado importante (ex.: não registrou comida), diga qual e peça em 1 linha.
+- Português do Brasil, tom direto e próximo, até 10 linhas, listas com "- " quando ajudar.
+Se a mensagem pedir para registrar algo, preparar um evento ou voltar à rotina depois de sair dela, faça e diga que fez. Para isso, termine a resposta com UMA linha final assim (JSON numa linha só):
+ACOES: {"acoes":[...]}
+Tipos possíveis: {"tipo":"evento","nome":"","data":"AAAA-MM-DD","fim":"AAAA-MM-DD","descricao":"","objetivo":"","categoria":"legendarios|corrida|crossfit|trilha|outro"} | {"tipo":"retomada","motivo":""} | {"tipo":"alimento","n":5,"titulo":"","kcal":0,"p":0,"c":0,"g":0,"fora_do_plano":true,"nivel":"leve","impacto":"","proximo_passo":"","data":""} | {"tipo":"agua","ml":0} | {"tipo":"cardio","mod":"z2","min":0} | {"tipo":"peso","kg":0} | {"tipo":"checkin","sono":3,"humor":3,"estresse":3,"fadiga":3,"dor":3,"obs":""}
+Hoje é ${dk()}, agora são ${new Date().toTimeString().slice(0,5)}. Sem pedido de ação, não escreva a linha ACOES.`,{tier:'default',onText:onText?({text})=>onText({text:stripAcoes(text)}):undefined})};
