@@ -127,7 +127,7 @@ const CIREF={};
 /* ---------- Hoje: GLP, macros e leitura que se atualiza com o treino ---------- */
 {const H=V.hoje;V.hoje=()=>{const k=dk();const D=S.days[k]||{};let h=H();
  h=h.replace('<!--/train-->','<!--/train-->'+glpRow());
- h=h.replace(/(onclick="openReg\(\)">Comi outra coisa<\/button><\/div>)(<\/div>)/,'$1'+macroRings(k)+'$2');
+ h=h.replace(/(onclick="openReg\(\)">Comi outra coisa<\/button><\/div>)(<\/div>)/,'$1'+`<div class="g2" style="margin-top:12px"><button class="btn ghost sm" onclick="push('prato')">${I.cam} Foto do prato</button><button class="btn ghost sm" onclick="PRTXT=1;push('prato')">Escrever o que comi</button></div>`+macroRings(k)+'$2');
  const sig=trainSig(k);if(D.ci&&D.ai&&aiOn()&&(D.aiSig||'')!==sig&&!CIREF[k+sig]){CIREF[k+sig]=1;after.push(()=>{const b=$('#aibox');if(b)b.insertAdjacentHTML('afterbegin','<div class="small mut" style="margin-bottom:8px">Atualizando a leitura com o treino de hoje…</div>');runCheckinAI()})}
  return h}}
 
@@ -188,14 +188,14 @@ function evoTreino(){const ws=weekSummary();const mk=new Date();mk.setDate(1);mk
 /* ---------- Treino em categorias ---------- */
 let TCAT=(()=>{try{return localStorage.getItem('hf_tcat')||'academia'}catch(e){return'academia'}})();
 function setTcat(c){TCAT=c;try{localStorage.setItem('hf_tcat',c)}catch(e){}render();scrollTo(0,0)}
-V.treinar=()=>{const cats=[['academia','Academia'],['casa','Em casa'],['cardio','Cardio'],['analise','Análise']];const ws=weekSummary();const s=trainStatus();
+V.treinar=()=>{if(TCAT==='casa')TCAT='crossfit';const cats=[['academia','Academia'],['crossfit','CrossFit'],['cardio','Cardio'],['analise','Análise']];const ws=weekSummary();const s=trainStatus();
  const f=forcaView();const ai=f.indexOf('<div class="sec"><h3>Análise</h3>');const acad=ai<0?f:f.slice(0,ai),anal=ai<0?'':f.slice(ai);
  const ban=[];if(ACTIVE&&ACTIVE.start&&TCAT!=='academia')ban.push(`<button class="btn blue" style="margin-top:12px" onclick="openSession('${ACTIVE.sess}')">${I.play} Continuar ${SESS[ACTIVE.sess].name}</button>`);
  if(typeof IND!=='undefined'&&IND&&IND.start&&INDOOR[IND.k])ban.push(`<button class="btn blue" style="margin-top:12px" onclick="push('indoor','${IND.k}')">${I.play} Continuar ${INDOOR[IND.k].curto}</button>`);
  let body='';
  if(TCAT==='academia')body=acad;
- else if(TCAT==='casa')body=indoorBlock().replace('<div class="sec"><h3>Treino indoor</h3><span class="small mut">em casa, estilo funcional</span></div>','<p class="small mut" style="margin:14px 0 0">Sem equipamento, no estilo CrossFit funcional. Mesma tela do treino da academia, com cronômetro e figurinhas.</p>');
- else if(TCAT==='cardio')body=cardioView();
+ else if(TCAT==='crossfit')body=crossfitView();
+ else if(TCAT==='cardio')body=cardioOnly();
  else body=`<div class="sec"><h3>Frequência</h3></div>${freqTreino()}${anal.replace('<div class="sec"><h3>Análise</h3></div>','<div class="sec"><h3>Ferramentas</h3></div>')}<div class="rows"><button class="row" onclick="push('histCardio')"><div class="grow"><div class="t">Histórico de cardio e CrossFit</div><div class="d">Minutos por semana</div></div><span class="chev"></span></button><button class="row" onclick="push('perf')"><div class="grow"><div class="t">Performance e metas</div><div class="d">Séries por grupo e força</div></div><span class="chev"></span></button></div>`;
  return`<h1 style="margin-top:8px">Treinar</h1><p class="lead">${s.T.length?'Você já treinou hoje · ':''}${ws.tre} treino(s) nesta semana</p>
  <div class="seg" style="margin:14px 0 4px">${cats.map(([k,n])=>`<button class="${TCAT===k?'on':''}" onclick="setTcat('${k}')">${n}</button>`).join('')}</div>${ban.join('')}${body}`};
@@ -210,3 +210,35 @@ V.treinar=()=>{const cats=[['academia','Academia'],['casa','Em casa'],['cardio',
 #tabs button.on span{display:inline;font-size:12.5px;font-weight:750;color:#141518}
 #tabs button.plus{flex:0 0 54px;padding:0}
 #tabs button.plus svg{margin-top:0;width:44px;height:44px;padding:11px;box-shadow:none;background:var(--grn);color:#10261a}`;document.head.appendChild(st)})();
+
+/* ---------- CrossFit com categoria própria (não é só cardio) ---------- */
+function crossfitView(){const ws=weekDays();const C=Object.values(S.cardio).filter(c=>c.mod==='crossfit').sort(by('t')).reverse();const wk=C.filter(c=>ws.includes(c.date));
+ const intensos=Object.values(S.cardio).filter(c=>ws.includes(c.date)&&(c.mod==='crossfit'||INTENSOS.includes(c.indoor))).length;
+ return`<div class="panel" style="margin-top:12px"><h3>CrossFit</h3><p class="small mut" style="margin:6px 0 0">Força, ginástica e condicionamento no mesmo treino: aqui ele conta como treino, não como cardio. Somando com os treinos intensos em casa, o ideal é até 3 por semana.</p>
+  <div class="strip" style="margin-top:12px;border:0;background:var(--s2);border-radius:12px"><div><b>${wk.length}</b><span>aulas na semana</span></div><div><b style="color:${intensos>3?'var(--yel)':'var(--chalk)'}">${intensos}/3</b><span>treinos intensos</span></div><div><b>${Math.round(wk.reduce((a,c)=>a+num(c.min),0))}</b><span>min na semana</span></div></div>
+  <div class="g2" style="margin-top:12px"><button class="btn" onclick="startCardio('crossfit')">${I.play} Começar aula</button><button class="btn ghost" onclick="cardioForm('crossfit')">Registrar WOD</button></div></div>
+ <div class="sec"><h3>Últimos WODs</h3></div>
+ ${C.length?`<div class="rows">${C.slice(0,6).map(c=>`<button class="row" onclick="editCardio('${c.id}')" style="align-items:flex-start"><span class="sw" style="background:var(--yel)"></span><div class="grow"><div class="t">${fmtD(c.date)} · ${Math.round(num(c.min))} min${c.pse?' · esforço '+c.pse:''}</div><div class="d" style="white-space:normal">${c.wod?esc([c.wod.fmt,c.wod.ex,c.wod.res?'resultado: '+c.wod.res:''].filter(Boolean).join(' · ')):esc(c.notes||'Sem detalhes do WOD')}</div></div><span class="chev"></span></button>`).join('')}</div>`:`<div class="panel small mut">Nenhum WOD registrado ainda. Depois da aula, toque em Registrar WOD e anote os exercícios e o resultado: o coach usa isso para ajustar a semana.</div>`}
+ <div class="sec"><h3>Treinos em casa</h3><span class="small mut">estilo CrossFit, sem equipamento</span></div>
+ ${indoorBlock().replace(/<div class="sec">.*?<\/div>/,'')}`}
+function cardioOnly(){let h=cardioView();
+ h=h.replace(/<button class="row" onclick="startCardio\('crossfit'\)">.*?<\/button>/,'');
+ h=h.replace(new RegExp('<div style="margin-bottom:12px"><div class="between small"><b>'+ACT.crossfit.n+'</b>.*?</i></div></div>'),'');
+ return h.replace('A intensidade alta da semana fica com o CrossFit.','O CrossFit tem categoria própria, ao lado.')}
+
+/* ---------- prato: foto ou texto, tudo calculado ---------- */
+let PRTXT=0;
+{const P0=V.prato;V.prato=k=>{let h=P0(k);if(PRTXT){PRTXT=0;after.push(()=>{const t=$('#prd');t&&t.focus()})}
+ h=h.replace('A IA estima as calorias e compara com o plano.','O coach calcula calorias, proteína, carbo, gordura e fibras e compara com o seu plano. Comeu algo que não está no plano? Registre do mesmo jeito: o registro entra no lugar da refeição do plano.');
+ return h.replace(">Calcular calorias</button>",">Calcular tudo</button>")}}
+V.pratoVer=id=>{const f=S.foods[id];if(!f)return hdr('Prato');const r=f.r;const n=NIVEL[r.nivel]||(r.fora_do_plano?NIVEL.moderado:NIVEL.dentro);const d=dayKcal(f.date);
+ return`${hdr(esc(r.titulo||'Prato'))}<p class="small mut" style="margin-top:-6px">${MEAL_N[f.meal??5]}, ${fmtD(f.date)}</p>
+ ${f.asset?`<img class="media" ${assetAttr(f.asset)} alt="Foto do prato" style="margin-top:10px">`:''}
+ <div class="panel" style="margin-top:12px"><div class="between" style="align-items:flex-end"><div class="x n" style="font-size:38px;font-weight:850;line-height:1">${r.kcal}<span class="small mut"> kcal</span></div><span class="tag"><i style="background:${n.c}"></i>${n.n}</span></div>
+ <div class="strip" style="margin-top:14px;border:0;background:none"><div><b>${r.p}</b><span>proteína g</span></div><div><b>${r.c}</b><span>carbo g</span></div><div><b>${r.g}</b><span>gordura g</span></div><div><b>${r.f!=null?r.f:'–'}</b><span>fibras g</span></div></div></div>
+ ${(r.vs_plano||r.impacto||r.proximo_passo)?`<div class="panel ai">${r.vs_plano?`<p style="margin:0 0 8px">${esc(r.vs_plano)}</p>`:''}${r.impacto?`<p style="margin:0 0 8px">${esc(r.impacto)}</p>`:''}${r.proximo_passo?`<p style="margin:0"><b>Próximo passo:</b> ${esc(r.proximo_passo)}</p>`:''}</div>`:''}
+ <div class="panel"><div class="between"><h3>Como fica o dia</h3><span class="small mut n">${d.kcal} de ${d.alvo} kcal</span></div>${macroRings(f.date)}</div>
+ ${(r.itens||[]).length?`<div class="sec"><h3>Itens</h3>${r.confianca?`<span class="small mut">confiança ${esc(r.confianca)}</span>`:''}</div><div class="panel" style="padding:6px 14px"><table class="lab">${r.itens.map(i=>`<tr><td><b>${esc(i.nome)}</b><div class="tiny mut">${esc(i.porcao||'')}${i.p!=null?` · P ${Math.round(i.p)} C ${Math.round(i.c||0)} G ${Math.round(i.g||0)}${i.f!=null?' F '+Math.round(i.f):''}`:''}</div></td><td class="v">${Math.round(i.kcal||0)} <span class="tiny mut">kcal</span></td></tr>`).join('')}</table></div>`:''}
+ <div class="field" style="margin-top:14px"><label>Ajustar calorias, se souber o valor certo</label><div class="flex"><input id="pk" inputmode="numeric" value="${r.kcal}"><button class="btn sm" onclick="S.foods['${id}'].r.kcal=num($('#pk').value);touch('foods/${id}');render();toast('Atualizado')">Salvar</button></div></div>
+ <button class="btn ghost" style="margin-top:12px" onclick="PR={k:null};push('prato','${f.date}')">${I.cam} Registrar outro prato</button>
+ <button class="txtbtn" style="margin-top:8px;color:var(--red)" onclick="ask('Apagar este registro?',()=>{drop('foods','${id}');pop()},'Apagar')">Apagar registro</button>`};
