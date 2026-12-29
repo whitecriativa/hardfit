@@ -94,7 +94,7 @@ function drawReg(){const R=REG;const f=$('#flow');
   <div class="ff"><button class="btn ghost" onclick="openReg()">Registrar mais</button><button class="btn" onclick="closeFlow();render()">Pronto</button></div>`;return}
  f.innerHTML=`<div class="between" style="padding:6px 18px 10px"><button class="ib" onclick="closeFlow()" aria-label="Fechar">${I.x}</button><b>Registrar</b><span style="width:40px"></span></div>
  <div class="fb">
-  <div class="chips">${[['+500 ml de água',"addWater(500);closeFlow();toast('500 ml registrados')"],['Check-in','closeFlow();startCheckin()'],['Treinar agora',"closeFlow();go('treinar')"],['CrossFit','closeFlow();cardioForm(\'crossfit\')'],['Outro cardio','closeFlow();cardioForm()'],['Peso','closeFlow();bodyForm()']].map(([n,a])=>`<button class="chip" onclick="${a}">${n}</button>`).join('')}</div>
+  <div class="chips">${[['+500 ml de água',"addWater(500);closeFlow();toast('500 ml registrados')"],['Check-in','closeFlow();startCheckin()'],['Treinar agora',"closeFlow();go('treinar')"],['CrossFit','closeFlow();cardioForm(\'crossfit\')'],['Outro cardio','closeFlow();cardioForm()'],['Peso','closeFlow();bodyForm()'],['Aplicação GLP-1','closeFlow();glpDoseSheet()']].map(([n,a])=>`<button class="chip" onclick="${a}">${n}</button>`).join('')}</div>
   <textarea id="regt" rows="5" style="margin-top:14px;font-size:16px" placeholder="O que aconteceu? Escreva do seu jeito:
 comi 2 pastéis e uma coca
 dormi mal, acordei 3 vezes

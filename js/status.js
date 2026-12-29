@@ -23,7 +23,7 @@ function trainCard(){const s=trainStatus();const ok=s.T.length>0;const lastL=s.l
   <div><b style="font-size:15px;color:${s.Y.length?'var(--grn)':'var(--steel2)'}">${s.Y.length?'✓ Treinou':'Descanso'}</b><span>ontem${s.Y.length?' · '+esc(s.Y.map(x=>x.n.replace('Treino ','')).join(', ')):''}</span></div>
   <div><b>${s.st}</b><span>dia(s) seguidos</span></div>
   <div><b>${s.ws.tre}</b><span>treinos na semana</span></div></div>
- ${ok?'':`<button class="btn sm ${s.gap!=null&&s.gap>=3?'blue':'ghost'}" style="margin-top:12px;width:100%" onclick="go('treinar')">Ir para o treino</button>`}</div>`}
+ ${ok?'':`<button class="btn sm ${s.gap!=null&&s.gap>=3?'blue':'ghost'}" style="margin-top:12px;width:100%" onclick="go('treinar')">Ir para o treino</button>`}</div><!--/train-->`}
 
 /* lembrete e resultado das fotos no Hoje */
 function photoDates(){return[...new Set(Object.values(S.photos).map(p=>p.date))].sort()}
@@ -91,5 +91,5 @@ Inclua nas regiões, quando visíveis: cintura e abdômen, peito, ombros, braço
  catch(e){EVST={st:'err',msg:e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Não deu certo. Tente de novo.')};render()}}
 
 /* versão visível em Ajustes, para conferir se o app atualizou */
-const APP_V='v35 · 26/12';
+const APP_V='v36 · 29/12';
 {const A0=V.ajustes;V.ajustes=()=>A0()+`<p class="tiny mut" style="text-align:center;margin:18px 0 8px">HardFit ${APP_V}</p>`}
