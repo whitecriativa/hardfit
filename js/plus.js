@@ -262,3 +262,41 @@ const SUN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="c
 const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
 {const H2=V.hoje;V.hoje=()=>H2().replace(`<button class="ib" onclick="push('ajustes')" aria-label="Ajustes">`,`<button class="ib" onclick="setTheme(isLight()?'dark':'light')" aria-label="${isLight()?'Modo noite':'Modo dia'}">${isLight()?MOON:SUN}</button><button class="ib" onclick="push('ajustes')" aria-label="Ajustes">`)}
 {const A1=V.ajustes;V.ajustes=()=>{const t=themePref();return A1().replace('<div class="sec"><h3>Seu plano</h3></div>',`<div class="sec"><h3>Aparência</h3></div><div class="seg">${[['dark','Noite'],['light','Dia'],['auto','Automático']].map(([k,n])=>`<button class="${t===k?'on':''}" onclick="setTheme('${k}')">${n}</button>`).join('')}</div><p class="tiny mut" style="margin:6px 0 0">Automático segue o modo claro ou escuro do iPhone. A barra do topo (hora e bateria) acompanha depois de fechar e abrir o app.</p><div class="sec"><h3>Seu plano</h3></div>`)}}
+
+/* ---------- v39: menu com Alimentação e coach em balão flutuante ---------- */
+NAV[4]=['dieta','Alimentação',I.food];
+if(TAB==='coach')TAB='hoje';
+function updBubble(){let b=document.getElementById('coachfab');
+ if(!b){b=document.createElement('button');b.id='coachfab';b.setAttribute('aria-label','Falar com o coach');b.onclick=()=>{push('chat')};
+  b.innerHTML=`${I.coach}<span>Coach</span>`;document.body.appendChild(b)}
+ const top=STACK.length?STACK[STACK.length-1][0]:TAB;const hide=['chat','coach','sessao','indoor','prato','pratoVer','comparar','evoFoto'].includes(top)||($('#flow')&&$('#flow').classList.contains('show'));
+ b.style.display=hide?'none':'flex'}
+{const R1=render;render=function(){R1.apply(this,arguments);try{updBubble()}catch(e){}}}
+(()=>{const st=document.createElement('style');st.textContent=`
+#coachfab{position:fixed;right:16px;bottom:calc(86px + var(--sb));z-index:25;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--blue);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#coachfab svg{width:26px;height:26px}#coachfab span{display:none}
+#tabs button.on span{white-space:nowrap}`;document.head.appendChild(st)})();
+/* Alimentação como aba: atalhos de registro no topo */
+{const D1=V.dieta;V.dieta=()=>{let h=D1();if(STACK.length)return h;
+ return h.replace(/<h1[^>]*>.*?<\/h1>/,'<h1 style="margin-top:8px">Alimentação</h1>').replace(/(<p class="lead">[^<]*<\/p>)/,`$1<div class="g2" style="margin-top:14px"><button class="btn" onclick="PR={k:null};push('prato')">${I.cam} Foto do prato</button><button class="btn ghost" onclick="PR={k:null};PRTXT=1;push('prato')">Escrever o que comi</button></div>`)}}
+
+/* ---------- cálculo do prato mais leve e com nova tentativa ---------- */
+aiFood=async function(blob,desc,meal,k){const d=dayKcal(k);const M=dayMacros(k);const ml=meal<5?DIET.meals[meal]:null;const pl=meal<5?mealPlan(k,meal):null;const g=goals();
+ const base=`Atleta: ${kgNow()} kg${g.peso_meta?', meta '+g.peso_meta+' kg':''}, segue o plano do nutricionista${medOf()?' e usa '+medOf().nome:''}.
+Refeição: ${MEAL_N[meal]}${ml?'. Prescrição do plano: '+ml.opts.map(o=>o.n+': '+o.i.join('; ')).join(' | ')+'. Valor do plano: cerca de '+pl.k+' kcal e '+pl.p+' g de proteína':'. Fora das refeições do plano'}.
+O que ele comeu (texto dele): """${desc||'(sem texto, use a foto)'}"""${blob?' A foto do prato está anexada.':''}
+Antes disto, no dia: ${d.kcal} de ${d.alvo} kcal; proteína ${M.p} de ${M.meta.p} g.`;
+ const full=`${base}
+Tarefa: estimar calorias e macros do que ele comeu e comparar com o plano. Estime porções pelo tamanho visível (prato, talher, embalagem), tabela TACO e rótulos brasileiros. Bebidas contam.
+Responda SOMENTE com JSON válido, sem texto fora dele, frases curtas:
+{"titulo":"nome curto","itens":[{"nome":"","porcao":"ex. 150 g","kcal":0,"p":0,"c":0,"g":0,"f":0}],"kcal":0,"p":0,"c":0,"g":0,"f":0,"fora_do_plano":true,"nivel":"dentro|leve|moderado|alto","vs_plano":"1 frase com a diferença em kcal","impacto":"1 frase","proximo_passo":"1 frase, sem jejum compensatório nem punição","confianca":"alta|media|baixa"}
+p proteína, c carboidrato, g gordura, f fibra, em gramas. nivel: dentro = até ~15% acima do plano e alimentos parecidos; leve = até ~300 kcal acima; moderado = 300 a 700; alto = acima de 700 ou álcool em quantidade.`;
+ const ok=r=>r&&r.kcal!=null&&!isNaN(+r.kcal);
+ let r=null,err=null;
+ try{r=parseJSON(await aiAsk(full,{images:blob?[blob]:undefined,tier:'complex',json:true}))}catch(e){err=e}
+ if(!ok(r)&&!(err&&(err.code==='no_key'||err.code==='no_credit'||err.code==='not_granted'))){
+  try{r=parseJSON(await aiAsk(`${base}
+Responda SOMENTE com este JSON curto, sem itens: {"titulo":"","kcal":0,"p":0,"c":0,"g":0,"f":0,"fora_do_plano":true,"nivel":"dentro|leve|moderado|alto","vs_plano":"1 frase"}`,{images:blob?[blob]:undefined,tier:'complex',json:true}))}catch(e){err=err||e}}
+ if(!ok(r))throw err&&err.code?err:{message:'A IA não conseguiu ler o prato agora. Tente de novo, ou escreva o que comeu (ex.: "2 conchas de arroz, 1 bife médio, salada").'};
+ ['kcal','p','c','g','f'].forEach(x=>r[x]=Math.round(+r[x]||0));(r.itens||[]).forEach(i=>['kcal','p','c','g','f'].forEach(x=>{if(i[x]!=null)i[x]=+i[x]||0}));return r};
+{const PS=prSend;prSend=async function(){await PS();const o=$('#prout');if(o&&o.textContent&&!o.querySelector('.spin')&&!o.querySelector('button'))o.insertAdjacentHTML('beforeend','<button class="btn ghost" style="margin-top:10px" onclick="prSend()">Tentar de novo</button>')}}
