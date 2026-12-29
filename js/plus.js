@@ -188,17 +188,18 @@ function evoTreino(){const ws=weekSummary();const mk=new Date();mk.setDate(1);mk
 /* ---------- Treino em categorias ---------- */
 let TCAT=(()=>{try{return localStorage.getItem('hf_tcat')||'academia'}catch(e){return'academia'}})();
 function setTcat(c){TCAT=c;try{localStorage.setItem('hf_tcat',c)}catch(e){}render();scrollTo(0,0)}
-V.treinar=()=>{if(TCAT==='casa')TCAT='crossfit';const cats=[['academia','Academia'],['crossfit','CrossFit'],['cardio','Cardio'],['analise','Análise']];const ws=weekSummary();const s=trainStatus();
+V.treinar=()=>{if(TCAT==='casa')TCAT='indoor';const cats=[['academia','Academia'],['crossfit','CrossFit'],['indoor','Indoor Fit'],['cardio','Cardio'],['analise','Análise']];const ws=weekSummary();const s=trainStatus();
  const f=forcaView();const ai=f.indexOf('<div class="sec"><h3>Análise</h3>');const acad=ai<0?f:f.slice(0,ai),anal=ai<0?'':f.slice(ai);
  const ban=[];if(ACTIVE&&ACTIVE.start&&TCAT!=='academia')ban.push(`<button class="btn blue" style="margin-top:12px" onclick="openSession('${ACTIVE.sess}')">${I.play} Continuar ${SESS[ACTIVE.sess].name}</button>`);
  if(typeof IND!=='undefined'&&IND&&IND.start&&INDOOR[IND.k])ban.push(`<button class="btn blue" style="margin-top:12px" onclick="push('indoor','${IND.k}')">${I.play} Continuar ${INDOOR[IND.k].curto}</button>`);
  let body='';
  if(TCAT==='academia')body=acad;
  else if(TCAT==='crossfit')body=crossfitView();
+ else if(TCAT==='indoor')body=indoorFitView();
  else if(TCAT==='cardio')body=cardioOnly();
  else body=`<div class="sec"><h3>Frequência</h3></div>${freqTreino()}${anal.replace('<div class="sec"><h3>Análise</h3></div>','<div class="sec"><h3>Ferramentas</h3></div>')}<div class="rows"><button class="row" onclick="push('histCardio')"><div class="grow"><div class="t">Histórico de cardio e CrossFit</div><div class="d">Minutos por semana</div></div><span class="chev"></span></button><button class="row" onclick="push('perf')"><div class="grow"><div class="t">Performance e metas</div><div class="d">Séries por grupo e força</div></div><span class="chev"></span></button></div>`;
  return`<h1 style="margin-top:8px">Treinar</h1><p class="lead">${s.T.length?'Você já treinou hoje · ':''}${ws.tre} treino(s) nesta semana</p>
- <div class="seg" style="margin:14px 0 4px">${cats.map(([k,n])=>`<button class="${TCAT===k?'on':''}" onclick="setTcat('${k}')">${n}</button>`).join('')}</div>${ban.join('')}${body}`};
+ <div class="chips" style="margin:14px -16px 4px;padding:0 16px 2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none">${cats.map(([k,n])=>`<button class="chip ${TCAT===k?'on':''}" style="flex:none" onclick="setTcat('${k}')">${n}</button>`).join('')}</div>${ban.join('')}${body}`};
 
 /* ---------- interface: menu inferior em pílula ---------- */
 (()=>{const st=document.createElement('style');st.textContent=`
@@ -214,13 +215,12 @@ V.treinar=()=>{if(TCAT==='casa')TCAT='crossfit';const cats=[['academia','Academi
 /* ---------- CrossFit com categoria própria (não é só cardio) ---------- */
 function crossfitView(){const ws=weekDays();const C=Object.values(S.cardio).filter(c=>c.mod==='crossfit').sort(by('t')).reverse();const wk=C.filter(c=>ws.includes(c.date));
  const intensos=Object.values(S.cardio).filter(c=>ws.includes(c.date)&&(c.mod==='crossfit'||INTENSOS.includes(c.indoor))).length;
- return`<div class="panel" style="margin-top:12px"><h3>CrossFit</h3><p class="small mut" style="margin:6px 0 0">Força, ginástica e condicionamento no mesmo treino: aqui ele conta como treino, não como cardio. Somando com os treinos intensos em casa, o ideal é até 3 por semana.</p>
+ return`<div class="panel" style="margin-top:12px"><h3>CrossFit</h3><p class="small mut" style="margin:6px 0 0">Força, ginástica e condicionamento no mesmo treino: aqui ele conta como treino, não como cardio. Somando com os treinos intensos do Indoor Fit, o ideal é até 3 por semana.</p>
   <div class="strip" style="margin-top:12px;border:0;background:var(--s2);border-radius:12px"><div><b>${wk.length}</b><span>aulas na semana</span></div><div><b style="color:${intensos>3?'var(--yel)':'var(--chalk)'}">${intensos}/3</b><span>treinos intensos</span></div><div><b>${Math.round(wk.reduce((a,c)=>a+num(c.min),0))}</b><span>min na semana</span></div></div>
   <div class="g2" style="margin-top:12px"><button class="btn" onclick="startCardio('crossfit')">${I.play} Começar aula</button><button class="btn ghost" onclick="cardioForm('crossfit')">Registrar WOD</button></div></div>
  <div class="sec"><h3>Últimos WODs</h3></div>
  ${C.length?`<div class="rows">${C.slice(0,6).map(c=>`<button class="row" onclick="editCardio('${c.id}')" style="align-items:flex-start"><span class="sw" style="background:var(--yel)"></span><div class="grow"><div class="t">${fmtD(c.date)} · ${Math.round(num(c.min))} min${c.pse?' · esforço '+c.pse:''}</div><div class="d" style="white-space:normal">${c.wod?esc([c.wod.fmt,c.wod.ex,c.wod.res?'resultado: '+c.wod.res:''].filter(Boolean).join(' · ')):esc(c.notes||'Sem detalhes do WOD')}</div></div><span class="chev"></span></button>`).join('')}</div>`:`<div class="panel small mut">Nenhum WOD registrado ainda. Depois da aula, toque em Registrar WOD e anote os exercícios e o resultado: o coach usa isso para ajustar a semana.</div>`}
- <div class="sec"><h3>Treinos em casa</h3><span class="small mut">estilo CrossFit, sem equipamento</span></div>
- ${indoorBlock().replace(/<div class="sec">.*?<\/div>/,'')}`}
+`}
 function cardioOnly(){let h=cardioView();
  h=h.replace(/<button class="row" onclick="startCardio\('crossfit'\)">.*?<\/button>/,'');
  h=h.replace(new RegExp('<div style="margin-bottom:12px"><div class="between small"><b>'+ACT.crossfit.n+'</b>.*?</i></div></div>'),'');
@@ -242,3 +242,23 @@ V.pratoVer=id=>{const f=S.foods[id];if(!f)return hdr('Prato');const r=f.r;const 
  <div class="field" style="margin-top:14px"><label>Ajustar calorias, se souber o valor certo</label><div class="flex"><input id="pk" inputmode="numeric" value="${r.kcal}"><button class="btn sm" onclick="S.foods['${id}'].r.kcal=num($('#pk').value);touch('foods/${id}');render();toast('Atualizado')">Salvar</button></div></div>
  <button class="btn ghost" style="margin-top:12px" onclick="PR={k:null};push('prato','${f.date}')">${I.cam} Registrar outro prato</button>
  <button class="txtbtn" style="margin-top:8px;color:var(--red)" onclick="ask('Apagar este registro?',()=>{drop('foods','${id}');pop()},'Apagar')">Apagar registro</button>`};
+
+/* ---------- Indoor Fit: treinos em casa ---------- */
+function indoorFitView(){const ws=weekDays();const C=Object.values(S.cardio).filter(c=>c.mod==='indoor').sort(by('t')).reverse();const wk=C.filter(c=>ws.includes(c.date));
+ return`<div class="panel" style="margin-top:12px"><h3>Indoor Fit</h3><p class="small mut" style="margin:6px 0 0">Treinos em casa, sem equipamento, no estilo funcional. Mesma tela do treino da academia: figurinhas, vídeo, cronômetro e contagem de voltas.</p>
+  <div class="strip" style="margin-top:12px;border:0;background:var(--s2);border-radius:12px"><div><b>${wk.length}</b><span>na semana</span></div><div><b>${Math.round(wk.reduce((a,c)=>a+num(c.min),0))}</b><span>min na semana</span></div><div><b>${C[0]?fmtD(C[0].date):'–'}</b><span>último</span></div></div></div>
+ ${indoorBlock().replace(/<div class="sec">.*?<\/div>/,'<div class="sec"><h3>Treinos</h3></div>')}
+ ${C.length?`<div class="sec"><h3>Últimos feitos</h3></div><div class="rows">${C.slice(0,5).map(c=>`<div class="row"><span class="sw" style="background:var(--grn)"></span><div class="grow"><div class="t">${fmtD(c.date)} · ${INDOOR[c.indoor]?INDOOR[c.indoor].curto:'Treino em casa'}</div><div class="d">${Math.round(num(c.min))} min${c.res?' · '+esc(c.res):''}${c.pse?' · esforço '+c.pse:''}</div></div></div>`).join('')}</div>`:''}`}
+
+/* ---------- tema Dia / Noite ---------- */
+const themePref=()=>{try{return localStorage.getItem('hf_theme')||'dark'}catch(e){return'dark'}};
+function themeApply(){const t=themePref();const l=t==='light'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches);
+ document.documentElement.setAttribute('data-theme',l?'light':'dark');const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=l?'#f3f4f0':'#17191c';
+ const sb=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(sb)sb.content=l?'default':'black-translucent'}
+function setTheme(t){try{localStorage.setItem('hf_theme',t)}catch(e){}themeApply();render()}
+try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(themePref()==='auto'){themeApply();render()}})}catch(e){}
+const isLight=()=>document.documentElement.getAttribute('data-theme')==='light';
+const SUN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>';
+const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
+{const H2=V.hoje;V.hoje=()=>H2().replace(`<button class="ib" onclick="push('ajustes')" aria-label="Ajustes">`,`<button class="ib" onclick="setTheme(isLight()?'dark':'light')" aria-label="${isLight()?'Modo noite':'Modo dia'}">${isLight()?MOON:SUN}</button><button class="ib" onclick="push('ajustes')" aria-label="Ajustes">`)}
+{const A1=V.ajustes;V.ajustes=()=>{const t=themePref();return A1().replace('<div class="sec"><h3>Seu plano</h3></div>',`<div class="sec"><h3>Aparência</h3></div><div class="seg">${[['dark','Noite'],['light','Dia'],['auto','Automático']].map(([k,n])=>`<button class="${t===k?'on':''}" onclick="setTheme('${k}')">${n}</button>`).join('')}</div><p class="tiny mut" style="margin:6px 0 0">Automático segue o modo claro ou escuro do iPhone. A barra do topo (hora e bateria) acompanha depois de fechar e abrir o app.</p><div class="sec"><h3>Seu plano</h3></div>`)}}

@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HardFit">
-<meta name="theme-color" content="#17191c">
+<script>(function(){var t='dark';try{t=localStorage.getItem('hf_theme')||'dark'}catch(e){}var l=t==='light'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.setAttribute('data-theme',l?'light':'dark');document.write('<meta name="apple-mobile-web-app-status-bar-style" content="'+(l?'default':'black-translucent')+'"><meta name="theme-color" content="'+(l?'#f3f4f0':'#17191c')+'">')})()</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -220,6 +219,17 @@ svg.chart{width:100%;height:150px;display:block}
 .sync{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--steel2)}
 .sync i{width:7px;height:7px;border-radius:50%;background:var(--steel2)}
 .sync.ok i{background:var(--grn)}.sync.wait i{background:var(--yel)}.sync.err i{background:var(--red)}
+
+/* ===== tema Dia (claro) ===== */
+[data-theme=light]{--floor:#f3f4f0;--s1:#ffffff;--s2:#eef0eb;--s3:#e2e5df;--line:#e3e6e0;--line2:#d2d6ce;--chalk:#15171a;--steel:#5b626a;--steel2:#8b9299;--wht:#15171a;--grn:#2c9a58;--yel:#d39e00;--blue:#2f6fd6;--red:#d33b2b}
+[data-theme=light] .btn,[data-theme=light] .week .p.on,[data-theme=light] .chip.on,[data-theme=light] .exnav button.on,[data-theme=light] .pse button.on,[data-theme=light] .toast,[data-theme=light] #rest,[data-theme=light] #tabs button.on,[data-theme=light] #tabs button.on span,[data-theme=light] #tabs button.on svg{color:#f3f4f0}
+[data-theme=light] .btn.ghost{color:var(--chalk)}[data-theme=light] .btn.blue{color:#fff}
+[data-theme=light] #tabs{background:rgba(255,255,255,.96)!important;box-shadow:0 8px 26px rgba(20,22,25,.14)!important;border-color:var(--line)!important}
+[data-theme=light] #rest button{background:#2a2e33;color:#f3f4f0}[data-theme=light] #rest button.go{background:#f3f4f0;color:#15171a}[data-theme=light] #rest .l{color:#aab0b6}
+[data-theme=light] .nb{fill:#d6dad3}
+[data-theme=light] #ov{background:rgba(20,22,25,.35)}
+[data-theme=light] .panel,[data-theme=light] .rows{box-shadow:0 1px 3px rgba(20,22,25,.06)}
+[data-theme=light] body::before{content:'';position:fixed;top:0;left:0;right:0;height:var(--st);background:#15171a;z-index:100}
 </style>
 </head>
 <body>
