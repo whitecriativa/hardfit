@@ -203,7 +203,7 @@ function forcaView(){
 
 /* ---- sessão ---- */
 let sessIv=null,PSE={};
-const exList=k=>SESS[k].ex.map(e=>e==='BISET'?BISET_ABS:{type:'std',id:e,name:EX[e].n});
+const exList=k=>SESS[k].ex.map(e=>{if(e==='BISET')return BISET_ABS;const sw=(ACTIVE&&ACTIVE.sess===k&&ACTIVE.swap&&ACTIVE.swap[e])||(S.cfg.swaps&&S.cfg.swaps[k]&&S.cfg.swaps[k][e])||e;const id=EX[sw]?sw:e;return{type:'std',id,name:EX[id].n,orig:id!==e?e:null}});
 function openSession(k){const open=()=>{ACTIVE={sess:k,start:null,done:{},cur:0,date:dk()};saveActive();TAB='treinar';STACK=[['sessao',[k]]];render();scrollTo(0,0)};
  if(ACTIVE&&ACTIVE.date&&ACTIVE.date<dk()&&!ACTIVE.dateSet){const n=Object.keys(ACTIVE.done||{}).length;
   if(!n){open();return}
@@ -230,7 +230,7 @@ function stdCard(e,tot){
  const prev=lastFor(e.id,Math.min(cur,4));const sug=suggestion(e.id);
  let kg=prev.kg,reps=prev.reps;if(set.work){if(cur>2&&done[cur-1])kg=done[cur-1].kg;else if(sug)kg=sug.kg}
  return`${moveSVG(e.id,'hero')}<div class="exhero" style="margin-top:12px"><div><div class="small mut">Exercício ${A.cur+1} de ${tot}</div><h2 style="margin-top:4px">${e.name}</h2></div>${muscleMini(e.id)}</div>
- ${vidLinks(e.id,e.name)}
+ ${vidLinks(e.id,e.name)}${typeof swapRow==='function'?swapRow(e):''}
  ${sug?`<div class="hint"><span class="sw" style="background:${sug.c}"></span><div><b>${sug.t}</b><div class="mut small">${sug.why}</div></div></div>`:''}
  <table class="settbl">${SETS_STD.map((s,j)=>{const d=done[j];return`<tr class="${j===cur?'cur':''} ${d?'done':''}"><td><span class="pl" style="background:${s.c}"></span>${s.t}</td><td>${d?`<b style="color:var(--chalk)">${fmtKg(d.kg)} × ${d.reps}</b>`:s.reps+' reps'}</td><td>${s.rest}s</td><td>${d?(d.pse?'PSE '+d.pse:'✓'):''}</td></tr>`}).join('')}</table>
  ${fin?`<div class="hint"><span class="sw" style="background:var(--grn)"></span><div><b>Exercício concluído</b><div class="mut small">${done.map(d=>fmtKg(d.kg)+'×'+d.reps).join(', ')}</div></div></div><button class="txtbtn" onclick="undoSet('${e.id}')">Desfazer última série</button>`:`

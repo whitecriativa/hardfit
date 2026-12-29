@@ -329,3 +329,52 @@ Se a mensagem pedir para registrar algo, preparar um evento ou voltar à rotina 
 ACOES: {"acoes":[...]}
 Tipos possíveis: {"tipo":"evento","nome":"","data":"AAAA-MM-DD","fim":"AAAA-MM-DD","descricao":"","objetivo":"","categoria":"legendarios|corrida|crossfit|trilha|outro"} | {"tipo":"retomada","motivo":""} | {"tipo":"alimento","n":5,"titulo":"","kcal":0,"p":0,"c":0,"g":0,"fora_do_plano":true,"nivel":"leve","impacto":"","proximo_passo":"","data":""} | {"tipo":"agua","ml":0} | {"tipo":"cardio","mod":"z2","min":0} | {"tipo":"peso","kg":0} | {"tipo":"checkin","sono":3,"humor":3,"estresse":3,"fadiga":3,"dor":3,"obs":""}
 Hoje é ${dk()}, agora são ${new Date().toTimeString().slice(0,5)}. Sem pedido de ação, não escreva a linha ACOES.`,{tier:'default',onText:onText?({text})=>onText({text:stripAcoes(text)}):undefined})};
+
+/* ---------- v41: trocar exercício na academia (aparelho ocupado ou que não tem) ---------- */
+const ALT_EX={
+ smith_agach:['Agachamento no Smith',['quad','gluteo'],['posterior'],'agach'],hack:['Hack machine',['quad','gluteo'],['posterior'],'legpress'],goblet:['Agachamento goblet com halter',['quad','gluteo'],['abdomen'],'agach_livre'],
+ afundo_h:['Afundo com halteres',['quad','gluteo'],['posterior'],'afundo'],leg_horiz:['Leg press horizontal',['quad','gluteo'],['posterior'],'legpress'],sissy:['Agachamento sissy',['quad'],[],'agach_livre'],
+ flexora_sent:['Flexora sentada',['posterior'],['panturrilha'],'flexora'],stiff_h:['Stiff com halteres',['posterior','gluteo'],['lombar'],'stiff'],rdl:['Levantamento romeno com barra',['posterior','gluteo'],['lombar'],'stiff'],
+ hip_maq:['Elevação pélvica na máquina',['gluteo'],['posterior'],'hip_thrust'],abdutora:['Cadeira abdutora',['gluteo'],[],null],coice_polia:['Coice na polia',['gluteo'],['posterior'],null],
+ sup_reto_barra:['Supino reto com barra',['peito','triceps'],['ombro'],'sup_reto_h'],sup_maq:['Supino reto na máquina',['peito','triceps'],['ombro'],'sup_reto_h'],sup_incl_h:['Supino inclinado com halteres',['peito','ombro'],['triceps'],'sup_incl_maq'],
+ sup_incl_barra:['Supino inclinado com barra',['peito','ombro'],['triceps'],'sup_incl_maq'],peck:['Crucifixo máquina (peck deck)',['peito'],['ombro'],'crossover'],cruc_h:['Crucifixo com halteres',['peito'],['ombro'],'crossover'],flexao_b:['Flexão de braço',['peito','triceps'],['ombro','abdomen'],'flexao'],
+ puxada_neutra:['Puxada com triângulo',['dorsal','biceps'],['ombro_post'],'puxada'],barra_assist:['Barra fixa assistida',['dorsal','biceps'],['ombro_post'],'puxada'],pulldown:['Pulldown na polia, braços estendidos',['dorsal'],['triceps'],null],
+ remada_maq:['Remada máquina articulada',['dorsal'],['biceps','ombro_post'],'remada_tri'],remada_unil:['Remada unilateral com halter',['dorsal'],['biceps','ombro_post'],'remada_curv'],remada_curv_b:['Remada curvada com barra',['dorsal'],['biceps','lombar','ombro_post'],'remada_curv'],
+ desenv_h:['Desenvolvimento com halteres sentado',['ombro'],['triceps','trapezio'],'desenv_pe'],desenv_smith:['Desenvolvimento no Smith',['ombro'],['triceps'],'desenv_pe'],elev_lat_maq:['Elevação lateral na máquina',['ombro'],['trapezio'],'elev_lat'],
+ cruc_inv_h:['Crucifixo inverso com halteres, inclinado',['ombro_post'],['trapezio'],'cruc_inv'],
+ rosca_direta:['Rosca direta com barra',['biceps'],['antebraco'],'rosca_pe'],rosca_polia:['Rosca na polia baixa',['biceps'],['antebraco'],'rosca_pe'],rosca_conc:['Rosca concentrada',['biceps'],[],'rosca_alt'],
+ triceps_barra:['Tríceps na polia com barra',['triceps'],[],'triceps_corda'],triceps_frances:['Tríceps francês com halter',['triceps'],[],'triceps_testa'],mergulho_banco:['Mergulho no banco',['triceps'],['peito','ombro'],null],
+ pant_pe:['Panturrilha em pé na máquina',['panturrilha'],[],'pant_sent'],pant_leg:['Panturrilha no leg press',['panturrilha'],[],'pant_sent'],
+ prancha_b:['Prancha',['abdomen'],['obliquo','ombro'],'prancha'],abd_maq:['Abdominal na máquina',['abdomen'],[],'abd_supra'],elev_pernas:['Elevação de pernas na paralela',['abdomen'],['obliquo'],'abd_supra']};
+Object.entries(ALT_EX).forEach(([id,[n,m,s,mv]])=>{if(!EX[id])EX[id]={n,m,s,step:/halter/i.test(n)?1:2.5,alt:1};if(mv&&MOVES[mv]&&!MOVES[id])MOVES[id]=MOVES[mv]});
+function loadCustomEx(){Object.entries((S.cfg&&S.cfg.customEx)||{}).forEach(([id,x])=>{if(!EX[id])EX[id]={n:x.n,m:x.m||[],s:x.s||[],step:2.5,custom:1}})}
+loadCustomEx();{const R2=render;render=function(){try{loadCustomEx()}catch(e){}R2.apply(this,arguments)}}
+const eqTag=n=>/halter/i.test(n)?'Halter':/polia|cross|corda|pulldown/i.test(n)?'Polia':/barra(?! fixa)|smith/i.test(n)?'Barra':/flexão|prancha|mergulho|paralela|sissy|barra fixa/i.test(n)?'Peso corporal':'Máquina';
+function altsFor(orig,cur){const o=EX[orig];if(!o)return[];const inSess=new Set(ACTIVE?exList(ACTIVE.sess).map(x=>x.id):[]);
+ return Object.entries(EX).filter(([id,x])=>id!==orig&&id!==cur&&x.m&&x.m.length&&!inSess.has(id)&&x.m.some(m=>o.m.includes(m)))
+  .map(([id,x])=>[id,x,x.m.filter(m=>o.m.includes(m)).length*3+(x.s||[]).filter(m=>(o.s||[]).includes(m)||o.m.includes(m)).length-(x.m.filter(m=>!o.m.includes(m)&&!(o.s||[]).includes(m)).length*2)+(x.custom?1:0)])
+  .sort((a,b)=>b[2]-a[2]).slice(0,7)}
+function swapRow(e){const orig=e.orig||e.id;return`<div class="flex" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">${e.orig?`<span class="tag" style="color:var(--yel)">No lugar de: ${esc(EX[e.orig].n.replace(/\s*\(.*?\)/g,''))}</span>`:''}<button class="tag" style="padding:7px 11px;color:var(--blue)" onclick="swapSheet('${orig}')">⇄ Aparelho ocupado? Trocar</button></div>`}
+function swapSheet(orig){const A=ACTIVE;const cur=(A.swap&&A.swap[orig])||(S.cfg.swaps&&S.cfg.swaps[A.sess]&&S.cfg.swaps[A.sess][orig])||orig;const L=altsFor(orig,cur);const o=EX[orig];
+ openSheet(`<h2>Trocar exercício</h2><p class="small mut" style="margin:6px 0 4px">${esc(o.n.replace(/\s*\(.*?\)/g,''))} · ${o.m.map(x=>REG_N[x]).join(', ')}</p><p class="tiny mut" style="margin:0 0 10px">Opções que trabalham os mesmos músculos. As cargas de cada exercício ficam guardadas separadas.</p>
+ ${cur!==orig?`<button class="row" style="width:100%;border:1px solid var(--line);border-radius:12px;margin-bottom:8px" onclick="doSwap('${orig}','${orig}')"><div class="grow t">↩ Voltar para ${esc(o.n.replace(/\s*\(.*?\)/g,''))}</div></button>`:''}
+ <div class="rows">${L.map(([id,x])=>`<button class="row" onclick="doSwap('${orig}','${id}')" style="gap:10px">${MOVES[id]?`<svg class="mv" data-mv="${id}" viewBox="0 0 200 150" style="width:58px;flex:none;background:#1e2125;border-radius:8px">${moveFrame(id,0)}</svg>`:'<span style="width:58px;flex:none"></span>'}<div class="grow" style="min-width:0"><div class="t">${esc(x.n.replace(/\s*\(.*?\)/g,''))}${id===cur?' ✓':''}</div><div class="d">${eqTag(x.n)} · ${x.m.map(m=>REG_N[m]).join(', ')}${x.custom?' · seu':''}</div></div><span class="chev"></span></button>`).join('')}</div>
+ <label class="flex small" style="gap:8px;margin:12px 0 0;align-items:center"><input type="checkbox" id="swfix" style="width:auto"> Minha academia não tem: trocar sempre neste treino</label>
+ <div class="sec"><h3>Fiz outro</h3></div><div class="flex" style="gap:8px"><input id="swname" placeholder="Ex.: remada cavalinho"><button class="btn sm" style="width:auto" onclick="swapCustom('${orig}')">Usar</button></div>
+ <button class="btn ghost" style="margin-top:12px" onclick="swapAI('${orig}')" ${aiOn()?'':'disabled'}>Perguntar ao coach o que fazer</button><div id="swai"></div>`);animateMoves&&animateMoves()}
+function doSwap(orig,id){const A=ACTIVE;const fix=$('#swfix')&&$('#swfix').checked;A.swap=A.swap||{};
+ if(id===orig){delete A.swap[orig];if(S.cfg.swaps&&S.cfg.swaps[A.sess]&&S.cfg.swaps[A.sess][orig]){delete S.cfg.swaps[A.sess][orig];touch('cfg/main')}}
+ else{A.swap[orig]=id;if(fix){S.cfg.swaps=S.cfg.swaps||{};S.cfg.swaps[A.sess]=S.cfg.swaps[A.sess]||{};S.cfg.swaps[A.sess][orig]=id;touch('cfg/main')}}
+ saveActive();closeSheet();render();const pv=(A.done[orig]||[]).length&&id!==orig;toast(id===orig?'Exercício original de volta':'Trocado por '+EX[id].n.replace(/\s*\(.*?\)/g,'')+(pv?'. As séries já feitas continuam salvas':''))}
+function swapCustom(orig){const n=($('#swname').value||'').trim();if(!n){toast('Escreva o nome do exercício');return}const o=EX[orig];
+ const id='cx_'+n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').slice(0,30);
+ S.cfg.customEx=S.cfg.customEx||{};S.cfg.customEx[id]={n:n.charAt(0).toUpperCase()+n.slice(1),m:o.m,s:o.s||[]};touch('cfg/main');loadCustomEx();doSwap(orig,id)}
+async function swapAI(orig){const o=EX[orig];const out=$('#swai');const extra=($('#swname').value||'').trim();if(out)out.innerHTML='<p class="small mut"><span class="spin"></span> Pensando…</p>';
+ try{const t=await aiAsk(`Treino de academia de hoje: ${SESS[ACTIVE.sess].name}. Exercícios da sessão: ${exList(ACTIVE.sess).filter(x=>x.type==='std').map(x=>EX[x.id].n).join('; ')}.
+O atleta não pode fazer "${o.n}" (músculos: ${o.m.map(x=>REG_N[x]).join(', ')}) porque o aparelho está ocupado ou a academia não tem.${extra?' Ele disse: "'+extra+'".':''}
+Catálogo do app (id: nome): ${Object.entries(EX).filter(([id,x])=>x.m&&x.m.length).map(([id,x])=>id+': '+x.n).join(' | ')}
+Sugira 3 substitutos que treinem os mesmos músculos, de preferência do catálogo (use o id). Pode sugerir um fora do catálogo com id vazio. Diga séries e repetições iguais às do plano e uma dica curta de execução.
+Responda SOMENTE com JSON: {"opcoes":[{"id":"","nome":"","dica":""}]}`,{tier:'quick',json:true});
+  const j=parseJSON(t);if(!j||!j.opcoes)throw{message:'O coach não respondeu. Use uma das opções acima.'};
+  out.innerHTML=`<div class="rows" style="margin-top:10px">${j.opcoes.slice(0,3).map((x,i)=>{const ok=x.id&&EX[x.id];return`<button class="row" onclick="${ok?`doSwap('${orig}','${x.id}')`:`$('#swname').value=${JSON.stringify(x.nome||'').replace(/"/g,'&quot;')};swapCustom('${orig}')`}"><div class="grow"><div class="t">${esc(ok?EX[x.id].n:x.nome)}</div><div class="d" style="white-space:normal">${esc(x.dica||'')}</div></div><span class="chev"></span></button>`}).join('')}</div>`}
+ catch(e){if(out)out.innerHTML=`<p class="small mut">${e&&e.code?aiErr(e):esc(e&&e.message||'Não deu certo.')}</p>`}}
