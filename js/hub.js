@@ -15,7 +15,7 @@ const ctxBase=ctx;
 ctx=function(days=14){let o;try{o=JSON.parse(ctxBase(days))}catch(e){return ctxBase(days)}
  o.protocolo={origem:'Protocolo de dieta e treino prescrito pelo antigo coach e nutricionista, que o atleta segue no app',
   dieta:DIET.meals.map((m,i)=>({refeicao:m.n,horario:m.h,kcal_estimado:(MEAL_K[i]||[]).map(x=>x.k),opcoes:m.opts.map(op=>op.n+': '+op.i.join('; '))})),agua_l:DIET.agua/1000,
-  treino:Object.entries(SESS).map(([k,s])=>({sessao:s.full||s.name,exercicios:s.ex.map(e=>e==='BISET'?'bi-set abdominal':EX[e]?EX[e].n:e)})),
+  treino:Object.entries(SESS).filter(([k,s])=>!s.hidden).map(([k,s])=>({sessao:s.full||s.name,exercicios:s.ex.map(e=>e==='BISET'?'bi-set abdominal':EX[e]?EX[e].n:e)})),
   metodo:'séries tipadas (aquecimento, feeder, 3 work sets de 6 a 10), dupla progressão por PSE, cardio Z2 115 a 130 bpm, 5 L de água'};
  const X=Object.values(S.exams).sort(by('date')).slice(-2);
  o.exames=X.map(x=>({data:x.date,tipo:x.r&&x.r.tipo,resumo:x.r&&x.r.resumo,fora_da_faixa:((x.r&&x.r.itens)||[]).filter(i=>i.status&&!/normal|sem ref/i.test(i.status)).map(i=>i.nome+' '+i.valor+' '+(i.unidade||'')+' ('+i.status+', ref '+(i.referencia||'-')+')'),treino_e_dieta:x.r&&x.r.treino_e_dieta}));
@@ -324,4 +324,4 @@ V.fase=()=>{const f=faseAtual();if(!f)return`${hdr('Protocolo')}<p class="small 
 /* ===== Bloco Dezembro: cargas iniciais revistas (as anteriores ficaram leves para 6 a 10 reps) ===== */
 const BLOCO_DEZ={inicio:'2026-12-14',cargas:{agach:[70,'Agachamento: 60 kg × 15 ficou leve para 6 a 10 reps'],sup_incl_maq:[45,'Supino inclinado: 40 kg × 12 ficou leve'],remada_tri:[45,'Remada: 39,5 kg × 18 ficou leve demais'],triceps_corda:[25,'Tríceps corda: 21 kg × 15 ficou leve'],puxada:[54,'Puxada: fechar as 3 séries principais com 54 kg'],legpress:[110,'Leg press: 100 kg × 12 ficou fácil'],desenv_maq:[34,'Desenvolvimento: 31,5 kg × 15 ficou leve'],extensora:[55,'Extensora: começar as séries principais em 55 kg'],mesa_flex:[40,'Mesa flexora: manter 40 kg até fechar 10 reps']}};
 const suggestionBase=suggestion;
-suggestion=function(id){const b=BLOCO_DEZ.cargas[id];if(b){const after=Object.values(S.logs).some(l=>l.date>=BLOCO_DEZ.inicio&&l.sets.some(s=>s.id===id&&s.set>=2));if(!after)return{kg:b[0],t:`Bloco dezembro: começar com ${fmtKg(b[0])} kg`,why:b[1]+'. Termine cada série a 1 ou 2 reps da falha.',c:'var(--grn)'}}return suggestionBase(id)};
+suggestion=function(id){const b=null;if(b){const after=Object.values(S.logs).some(l=>l.date>=BLOCO_DEZ.inicio&&l.sets.some(s=>s.id===id&&s.set>=2));if(!after)return{kg:b[0],t:`Bloco dezembro: começar com ${fmtKg(b[0])} kg`,why:b[1]+'. Termine cada série a 1 ou 2 reps da falha.',c:'var(--grn)'}}return suggestionBase(id)};

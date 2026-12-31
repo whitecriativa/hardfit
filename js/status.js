@@ -91,5 +91,5 @@ Inclua nas regiões, quando visíveis: cintura e abdômen, peito, ombros, braço
  catch(e){EVST={st:'err',msg:e&&e.code?esc(aiErr(e)):esc(e&&e.message||'Não deu certo. Tente de novo.')};render()}}
 
 /* versão visível em Ajustes, para conferir se o app atualizou */
-const APP_V='v41 · 29/12';
+const APP_V='v42 · 31/12';
 {const A0=V.ajustes;V.ajustes=()=>A0()+`<p class="tiny mut" style="text-align:center;margin:18px 0 8px">HardFit ${APP_V}</p>`}
